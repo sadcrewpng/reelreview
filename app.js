@@ -26,16 +26,18 @@ function authTab(mode) {
   $('#signupTab').classList.toggle('active',mode==='signup');
   $('#authSubmit').textContent=mode==='login'?'Войти':'Создать аккаунт';
   $('#authPassword').autocomplete=mode==='login'?'current-password':'new-password';
+  $('#signupNameWrap').hidden=mode!=='signup';
+  $('#signupName').required=mode==='signup';
   msg('#authMessage','');
 }
 
 async function authSubmit(e) {
   e.preventDefault();
-  const email=$('#authEmail').value.trim(), password=$('#authPassword').value;
+  const email=$('#authEmail').value.trim(), password=$('#authPassword').value, displayName=$('#signupName').value.trim();
   $('#authSubmit').disabled=true; msg('#authMessage',authMode==='login'?'Выполняется вход…':'Создаём аккаунт…');
   try {
     if(authMode==='signup') {
-      const {data,error}=await db.auth.signUp({email,password}); if(error) throw error;
+      const {data,error}=await db.auth.signUp({email,password,options:{data:{full_name:displayName,display_name:displayName}}}); if(error) throw error;
       if(!data.session) { msg('#authMessage','Аккаунт создан. Подтвердите адрес по письму, затем войдите.'); return; }
     } else { const {error}=await db.auth.signInWithPassword({email,password}); if(error) throw error; }
     await dashboard();
@@ -43,10 +45,76 @@ async function authSubmit(e) {
   finally { $('#authSubmit').disabled=false; }
 }
 
+
+function accountDisplayName(user) {
+  const metadata=user?.user_metadata||{};
+  const full=(metadata.full_name||metadata.display_name||metadata.name||'').trim();
+  if(full)return full;
+  const email=(user?.email||'').split('@')[0];
+  return email?email.replace(/[._-]+/g,' ').replace(/\b\p{L}/gu,ch=>ch.toUpperCase()):'пользователь';
+}
+function shortName(name) {
+  const parts=String(name||'').trim().split(/\s+/).filter(Boolean);
+  return parts.length>1?parts[0]+' '+parts[1][0]+'.':(parts[0]||'Аккаунт');
+}
+function applyAccountProfile(user) {
+  const name=accountDisplayName(user), initial=(name.trim()[0]||'?').toLocaleUpperCase('ru-RU');
+  $('#welcomeName').textContent=name.split(/\s+/)[0];
+  $('#sidebarDisplayName').textContent=shortName(name);
+  $('#profileAvatar').textContent=initial;
+  $('#settingsAvatar').textContent=initial;
+  $('#settingsDisplayName').value=name;
+  $('#settingsEmail').value=user.email||'';
+}
+function showDashboardSection(section) {
+  const projects=section!=='settings';
+  ['.welcome-banner','.dashboard-heading','.project-toolbar','#projectMessage','#newProjectModal','#projectList'].forEach(sel=>{
+    const node=$(sel); if(node)node.hidden=!projects;
+  });
+  $('#settingsView').hidden=projects;
+  document.querySelectorAll('[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===section));
+  $('#headerCaption').textContent=section==='settings'?'Настройки аккаунта':section==='archive'?'Архив проектов':section==='clients'?'Клиенты':'Мои проекты';
+  if(section==='archive'){document.querySelector('[data-filter="archived"]')?.click();}
+  else if(section==='projects'){document.querySelector('[data-filter="all"]')?.click();}
+}
+async function openSettings() {
+  const {data:{user},error}=await db.auth.getUser();
+  if(error||!user){msg('#settingsMessage','Не удалось загрузить профиль. Войдите повторно.',true);return;}
+  applyAccountProfile(user);
+  showDashboardSection('settings');
+}
+async function saveProfile(e) {
+  e.preventDefault();
+  const name=$('#settingsDisplayName').value.trim();
+  if(!name){msg('#settingsMessage','Укажите имя.',true);return;}
+  const button=$('#saveProfileBtn');button.disabled=true;button.textContent='Сохраняем…';
+  try {
+    const {data,error}=await db.auth.updateUser({data:{full_name:name,display_name:name}});
+    if(error)throw error;
+    applyAccountProfile(data.user);
+    msg('#settingsMessage','Профиль обновлён.');
+  } catch(error){msg('#settingsMessage',error.message||'Не удалось сохранить профиль.',true);}
+  finally{button.disabled=false;button.textContent='Сохранить профиль';}
+}
+async function savePassword(e) {
+  e.preventDefault();
+  const password=$('#settingsPassword').value,confirm=$('#settingsPasswordConfirm').value;
+  if(password.length<6){msg('#passwordMessage','Пароль должен содержать не менее 6 символов.',true);return;}
+  if(password!==confirm){msg('#passwordMessage','Пароли не совпадают.',true);return;}
+  const button=$('#savePasswordBtn');button.disabled=true;button.textContent='Обновляем…';
+  try {
+    const {error}=await db.auth.updateUser({password});
+    if(error)throw error;
+    $('#passwordSettingsForm').reset();msg('#passwordMessage','Пароль успешно обновлён.');
+  } catch(error){msg('#passwordMessage',error.message||'Не удалось обновить пароль.',true);}
+  finally{button.disabled=false;button.textContent='Обновить пароль';}
+}
+
 async function dashboard() {
   const {data:{user},error}=await db.auth.getUser();
   if(error||!user) { show('#authView'); $('#signOutBtn').hidden=true; return; }
-  $('#signOutBtn').hidden=false; $('#headerCaption').textContent=user.email||'Мои проекты'; show('#dashboardView'); await loadProjects();
+  applyAccountProfile(user);
+  $('#signOutBtn').hidden=false; $('#headerCaption').textContent='Мои проекты'; show('#dashboardView'); showDashboardSection('projects'); await loadProjects();
 }
 
 async function loadProjects() {
@@ -239,6 +307,16 @@ async function upload() {
   } finally { b.disabled=false; b.textContent='Загрузить версию'; }
 }
 
+$('#profileSettingsForm').addEventListener('submit',saveProfile);
+$('#passwordSettingsForm').addEventListener('submit',savePassword);
+$('#settingsSignOut').addEventListener('click',async()=>{await db.auth.signOut();await dashboard();});
+document.querySelectorAll('[data-nav]').forEach(item=>item.addEventListener('click',e=>{
+  e.preventDefault();
+  if(item.dataset.nav==='settings'){openSettings();return;}
+  showDashboardSection(item.dataset.nav);
+  if(item.dataset.nav==='clients')msg('#projectMessage','Раздел клиентов пока не реализован. Список проектов доступен во вкладке «Проекты».');
+}));
+$('#profileShortcut').addEventListener('click',openSettings);
 $('#loginTab').addEventListener('click',()=>authTab('login'));
 $('#signupTab').addEventListener('click',()=>authTab('signup'));
 $('#authForm').addEventListener('submit',authSubmit);
