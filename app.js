@@ -60,8 +60,9 @@ async function loadProjects() {
   box.innerHTML=projects.map(p=>{
     const linksFor=byProject.get(p.id)||[];
     const rows=linksFor.map(l=>{const expired=l.expires_at&&Date.parse(l.expires_at)<=Date.now(), disabled=!!l.revoked_at||!!expired, status=l.revoked_at?'Отозвана':expired?'Истекла':'Активна'; return `<div class="managed-link"><span>${l.role==='contractor'?'Исполнитель':'Заказчик'} · ${status}<small>До ${new Date(l.expires_at).toLocaleString('ru-RU')}</small></span>${disabled?'':`<button class="tiny" data-revoke-link="${esc(l.id)}" type="button">Отозвать</button>`}</div>`;}).join('');
-    return `<article class="project-card" data-project-id="${esc(p.id)}"><div class="project-card-heading"><div><h2>${esc(p.name)}</h2><p>${esc(p.client_name||'Клиент не указан')}</p></div><span class="status-pill">${p.status==='approved'?'Принято':p.status==='draft'?'Черновик':'На согласовании'}</span></div><div class="project-actions"><button class="secondary" data-create-link="client" type="button">Ссылка заказчику</button><button class="secondary" data-create-link="contractor" type="button">Ссылка исполнителю</button></div><div class="link-result" aria-live="polite"></div>${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}<p class="hint">Ссылки действуют 7 дней. Ссылка исполнителя позволяет загрузить новую версию.</p></article>`;
+    return `<article class="project-card" data-project-id="${esc(p.id)}"><div class="project-card-heading"><div><h2>${esc(p.name)}</h2><p>${esc(p.client_name||'Клиент не указан')}</p></div><span class="status-pill">${p.status==='approved'?'Принято':p.status==='draft'?'Черновик':'На согласовании'}</span></div><div class="project-actions"><button class="primary" data-create-link="client" type="button">Ссылка клиенту</button></div><div class="link-result" aria-live="polite"></div><div class="owner-upload"><h3>Загрузить видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить версию</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div><div class="owner-review"><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}</article>`;
   }).join('');
+  await Promise.all([...box.querySelectorAll('.project-card')].map(card=>refreshOwnerCard(card).catch(e=>{card.querySelector('.owner-review-content').textContent=e.message;})));
 }
 
 async function createProject(e) {
@@ -71,6 +72,37 @@ async function createProject(e) {
   $('#createProjectForm').reset(); msg('#projectMessage','Проект создан.'); await loadProjects();
 }
 
+
+async function refreshOwnerCard(card) {
+  const data=await api({action:'owner_review',project_id:card.dataset.projectId});
+  const box=card.querySelector('.owner-review-content');
+  const versions=data.versions||[], comments=data.comments||[];
+  const latest=versions[0];
+  const versionHtml=latest? `<p class="owner-current-version">Текущая версия: <strong>v${latest.version_number}</strong> · ${new Date(latest.created_at).toLocaleString('ru-RU')}</p>`:'<p class="muted-copy">Видео ещё не загружено.</p>';
+  const commentsHtml=comments.length?comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p><small>${new Date(c.created_at).toLocaleString('ru-RU')}</small></div></div>`).join(''):'<p class="muted-copy">Пока нет правок от клиента.</p>';
+  box.innerHTML=versionHtml+commentsHtml;
+}
+async function uploadOwnerVersion(button) {
+  const card=button.closest('.project-card'), file=card.querySelector('[data-owner-file]').files?.[0];
+  if(!file) throw new Error('Выберите видеофайл.');
+  if(file.size>50*1024*1024) throw new Error('Файл превышает лимит 50 МиБ.');
+  if(!['video/mp4','video/quicktime','video/webm','video/x-matroska'].includes(file.type)) throw new Error('Поддерживаются MP4, MOV, WebM и MKV.');
+  button.disabled=true; const label=button.textContent;
+  try {
+    button.textContent='Подготавливаем загрузку…';
+    const signed=await api({action:'create_owner_upload_url',project_id:card.dataset.projectId,file_name:file.name,content_type:file.type,size_bytes:file.size});
+    button.textContent='Загружаем видео…';
+    const {error}=await db.storage.from('reelreview-videos').uploadToSignedUrl(signed.path,signed.upload_token,file,{contentType:file.type,upsert:false});
+    if(error) throw error;
+    let seconds=null; try { seconds=await duration(file); } catch {}
+    await api({action:'register_owner_version',project_id:card.dataset.projectId,path:signed.path,duration_seconds:seconds});
+    card.querySelector('[data-owner-file]').value='';
+    msg('#projectMessage','Новая версия загружена. Клиент увидит её по прежней ссылке.');
+    await refreshOwnerCard(card);
+    const status=card.querySelector('.status-pill'); if(status) status.textContent='На согласовании';
+  } finally {button.disabled=false;button.textContent=label;}
+}
+
 function displayCreatedLink(card, d) {
   const url=d.share_url||`${location.origin}/?share=${encodeURIComponent(d.token)}`;
   const box=card.querySelector('.link-result');
@@ -78,8 +110,8 @@ function displayCreatedLink(card, d) {
   box.querySelector('[data-copy-link]').addEventListener('click',async()=>{await navigator.clipboard.writeText(url);box.querySelector('[data-copy-link]').textContent='Скопировано';});
 }
 async function createLink(button) {
-  const card=button.closest('.project-card'), role=button.dataset.createLink;
-  const data=await api({action:'create_link',project_id:card.dataset.projectId,role,label:role==='client'?'Заказчик':'Исполнитель',can_comment:true,can_upload:role==='contractor',can_approve:role==='client',expires_in_hours:168});
+  const card=button.closest('.project-card');
+  const data=await api({action:'create_link',project_id:card.dataset.projectId,role:'client',label:'Клиент',can_comment:true,can_upload:false,can_approve:true,expires_in_hours:168});
   return {projectId:card.dataset.projectId,data};
 }
 
@@ -139,8 +171,10 @@ $('#createProjectForm').addEventListener('submit',async e=>{try{await createProj
 $('#projectList').addEventListener('click',async e=>{
   const r=e.target.closest('[data-revoke-link]');
   if(r){r.disabled=true;try{await api({action:'revoke_link',link_id:r.dataset.revokeLink});msg('#projectMessage','Ссылка отозвана.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);r.disabled=false;}return;}
+  const uploadButton=e.target.closest('[data-owner-upload]');
+  if(uploadButton){uploadButton.disabled=true;try{await uploadOwnerVersion(uploadButton);}catch(x){msg('#projectMessage',x.message,true);uploadButton.disabled=false;}return;}
   const b=e.target.closest('[data-create-link]'); if(!b)return; b.disabled=true;
-  try{const created=await createLink(b);await loadProjects();const card=[...document.querySelectorAll('.project-card')].find(x=>x.dataset.projectId===created.projectId);if(card)displayCreatedLink(card,created.data);}catch(x){msg('#projectMessage',x.message,true);}finally{b.disabled=false;}
+  try{const created=await createLink(b);displayCreatedLink(b.closest('.project-card'),created.data);}catch(x){msg('#projectMessage',x.message,true);}finally{b.disabled=false;}
 });
 $('#commentForm').addEventListener('submit',async e=>{try{await addComment(e);}catch(x){msg('#guestMessage',x.message,true);}});
 $('#approveBtn').addEventListener('click',async()=>{const b=$('#approveBtn');b.disabled=true;try{await approve();}catch(x){msg('#guestMessage',x.message,true);}finally{b.disabled=false;}});
