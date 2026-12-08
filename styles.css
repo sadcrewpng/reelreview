@@ -409,3 +409,12 @@ body.owner-feedback-open{overflow:hidden}
  .owner-feedback-scroll{padding:14px 14px 22px}
  .owner-feedback-scroll .owner-comments-list{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Automatic video frame attachments */
+.auto-frame-preview{display:flex;align-items:center;gap:11px;min-width:0;margin:10px 0;padding:9px 11px;border:1px solid #dceaf4;border-radius:12px;background:#f5faff;color:#55718a;font-size:12px}
+.auto-frame-preview img{display:block;width:84px;height:58px;flex:0 0 84px;object-fit:cover;border-radius:8px;background:#e8f0f6}
+.comment-screenshot,.owner-comment-screenshot{display:block;width:min(100%,360px);max-width:100%;margin:9px 0;overflow:hidden;border:1px solid #e0eaf2;border-radius:11px;background:#eef4f8}
+.comment-screenshot img,.owner-comment-screenshot img{display:block;width:100%;height:auto;max-height:240px;object-fit:contain}
+.owner-comment-screenshot{width:min(100%,300px)}
+.owner-comment-screenshot img{max-height:190px}
+@media(max-width:640px){.comment-screenshot,.owner-comment-screenshot{width:100%}.comment-screenshot img,.owner-comment-screenshot img{max-height:220px}}
