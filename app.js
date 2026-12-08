@@ -129,27 +129,86 @@ async function createLink(button) {
   return {projectId:card.dataset.projectId,data};
 }
 
+
 function renderComments(rows) {
   const box=$('#guestComments');
-  box.innerHTML=rows?.length?rows.map(c=>`<article class="note"><div class="note-time">${time(c.time_seconds)}</div><div><div class="note-text">${esc(c.body)}</div><div class="note-author">${esc(c.author_name||'Участник')} · ${new Date(c.created_at).toLocaleString('ru-RU')}</div></div><span class="comment-status">${c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто'}</span></article>`).join(''):'<p class="empty-note">Пока нет комментариев. Оставьте первую правку.</p>';
+  const video=$('#guestVideoStage video');
+  const duration=video?.duration||review?.versions?.[0]?.duration_seconds||0;
+  const markers=(rows||[]).filter(c=>Number.isFinite(Number(c.time_seconds))&&Number(c.time_seconds)>=0).map(c=>{
+    const pct=duration>0?Math.min(100,Math.max(0,Number(c.time_seconds)/duration*100)):0;
+    return '<button class="timeline-marker" type="button" style="left:'+pct+'%" data-seek="'+Number(c.time_seconds)+'" aria-label="Комментарий '+time(c.time_seconds)+'" title="'+time(c.time_seconds)+'"></button>';
+  }).join('');
+  const track=$('#videoTimeline');
+  if(track) track.innerHTML='<div class="timeline-progress" id="timelineProgress"></div>'+markers;
+  box.innerHTML=rows?.length?rows.map((c,i)=>'<button class="note note-jump" type="button" data-seek="'+(Number(c.time_seconds)||0)+'" data-note-index="'+i+'"><span class="note-time">'+time(c.time_seconds)+'</span><span><span class="note-text">'+esc(c.body)+'</span><span class="note-author">'+esc(c.author_name||'Участник')+' · '+new Date(c.created_at).toLocaleString('ru-RU')+'</span></span><span class="comment-status">'+(c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто')+'</span></button>').join(''):'<p class="empty-note">Пока нет комментариев.</p>';
 }
-
+function formatClock(value) {
+  const n=Math.max(0,Number(value)||0),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=Math.floor(n%60);
+  return h?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0');
+}
+function updatePlayerUI(video) {
+  if(!video)return;
+  const duration=Number.isFinite(video.duration)?video.duration:0;
+  const progress=duration?video.currentTime/duration*100:0;
+  const fill=$('#timelineProgress'),elapsed=$('#playerElapsed'),total=$('#playerDuration'),play=$('#playerPlay');
+  if(fill)fill.style.width=progress+'%';
+  if(elapsed)elapsed.textContent=formatClock(video.currentTime);
+  if(total)total.textContent=formatClock(duration);
+  if(play){play.textContent=video.paused?'▶':'Ⅱ';play.setAttribute('aria-label',video.paused?'Воспроизвести':'Пауза');}
+}
+function seekVideo(seconds) {
+  const video=$('#guestVideoStage video');
+  if(!video)return;
+  video.currentTime=Math.max(0,Math.min(Number(seconds)||0,Number.isFinite(video.duration)?video.duration:Number(seconds)||0));
+  updatePlayerUI(video);
+}
+function setupPlayer(src) {
+  const stage=$('#guestVideoStage');
+  stage.innerHTML='<div class="player-frame"><video class="real-video" playsinline preload="metadata" src="'+esc(src)+'"></video><div class="player-controls"><button id="playerPlay" class="player-play" type="button" aria-label="Воспроизвести">▶</button><span id="playerElapsed">0:00</span><div class="player-track" id="playerTrack" role="slider" tabindex="0" aria-label="Перемотка видео" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="player-track-bg"></div><div class="timeline-progress" id="timelineProgress"></div><div id="videoTimeline"></div></div><span id="playerDuration">0:00</span><button id="playerMute" class="player-icon" type="button" aria-label="Выключить звук">◖))</button><button id="playerFullscreen" class="player-icon" type="button" aria-label="На весь экран">⛶</button></div></div>';
+  const v=stage.querySelector('video');
+  $('#playerPlay').addEventListener('click',()=>v.paused?v.play():v.pause());
+  $('#playerMute').addEventListener('click',()=>{v.muted=!v.muted;$('#playerMute').textContent=v.muted?'◖×':'◖))';});
+  $('#playerFullscreen').addEventListener('click',()=>{if(stage.requestFullscreen)stage.requestFullscreen();else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();});
+  const track=$('#playerTrack');
+  const move=e=>{const r=track.getBoundingClientRect(),pct=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));if(Number.isFinite(v.duration))seekVideo(pct*v.duration);};
+  track.addEventListener('click',move);
+  track.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seekVideo(v.currentTime+(e.key==='ArrowRight'?5:-5));}});
+  v.addEventListener('timeupdate',()=>updatePlayerUI(v));
+  v.addEventListener('loadedmetadata',()=>{updatePlayerUI(v);renderComments(review?.comments||[]);});
+  v.addEventListener('play',()=>updatePlayerUI(v));
+  v.addEventListener('pause',()=>updatePlayerUI(v));
+  v.addEventListener('ended',()=>updatePlayerUI(v));
+  v.addEventListener('click',()=>v.paused?v.play():v.pause());
+  stage.addEventListener('click',e=>{const marker=e.target.closest('[data-seek]');if(marker){e.stopPropagation();seekVideo(marker.dataset.seek);}});
+  $('#guestComments').addEventListener('click',e=>{const note=e.target.closest('[data-seek]');if(note)seekVideo(note.dataset.seek);});
+  return v;
+}
 async function loadGuest() {
   show('#guestView'); $('#signOutBtn').hidden=true; $('#headerCaption').textContent='Приватный просмотр';
   try {
     review=await api({action:'get_review',token}); const {project,permissions,versions,comments}=review;
-    $('#guestProjectName').textContent=project.name; $('#guestClientName').textContent=project.client_name?`Клиент: ${project.client_name}`:'';
-    $('#guestProjectStatus').hidden=false; $('#guestProjectStatus').textContent=project.status==='approved'?'Принято':project.status==='draft'?'Черновик':'На согласовании';
-    $('#guestRole').textContent=permissions.role==='contractor'?'ДОСТУП ИСПОЛНИТЕЛЯ':'ДОСТУП ЗАКАЗЧИКА';
+    $('#guestProjectName').textContent=project.name; $('#guestClientName').textContent=project.client_name?'Клиент: '+project.client_name:'';
+    $('#guestProjectStatus').hidden=false; $('#guestProjectStatus').textContent=project.status==='approved'?'Согласовано':project.status==='draft'?'Черновик':'На согласовании';
+    $('#guestRole').textContent=permissions.role==='contractor'?'ПРОСМОТР ИСПОЛНИТЕЛЯ':'ПРИВАТНЫЙ ПРОСМОТР';
     $('#commentForm').hidden=!permissions.can_comment; $('#uploadPanel').hidden=!permissions.can_upload; $('#approveBtn').hidden=!permissions.can_approve||project.status==='approved';
-    msg('#guestMessage',''); $('#guestAccessHint').textContent='Ссылка имеет ограниченные права и срок действия. Владелец может её отозвать.'; renderComments(comments);
+    $('#guestActionBar').hidden=!permissions.can_approve&&!permissions.can_upload;
+    $('#guestAccessHint').hidden=true;
+    msg('#guestMessage','');
     const latest=versions?.[0];
     if(latest?.video_url) {
-      $('#guestVideoStage').innerHTML=`<video class="real-video" controls playsinline preload="metadata" src="${esc(latest.video_url)}"></video>`;
-      $('#guestVersionLabel').textContent=`Версия ${latest.version_number}`; $('#guestVersionDate').textContent=new Date(latest.created_at).toLocaleString('ru-RU');
-      const video=$('#guestVideoStage video'); video.addEventListener('timeupdate',()=>$('#commentTime').value=video.currentTime.toFixed(1));
-    } else { $('#guestVideoStage').innerHTML='<div class="fake-video"><div class="video-caption">REELREVIEW<br><small>В этой версии проекта пока нет видео</small></div></div>'; $('#guestVersionLabel').textContent='Нет загруженных версий'; $('#guestVersionDate').textContent=''; }
-  } catch(e) { $('#guestProjectName').textContent='Ссылка недействительна'; $('#guestClientName').textContent=e.message||'Ссылка истекла или была отозвана.'; $('#guestProjectStatus').hidden=true; $('#commentForm').hidden=true; $('#uploadPanel').hidden=true; $('#approveBtn').hidden=true; $('#guestAccessHint').textContent='Попросите владельца отправить новую ссылку.'; msg('#guestMessage',e.message||'Не удалось открыть проект',true); }
+      const v=setupPlayer(latest.video_url);
+      $('#guestVersionLabel').textContent='Версия '+latest.version_number; $('#guestVersionDate').textContent=new Date(latest.created_at).toLocaleString('ru-RU');
+      v.addEventListener('timeupdate',()=>$('#commentTime').value=v.currentTime.toFixed(1));
+    } else {
+      $('#guestVideoStage').innerHTML='<div class="fake-video"><div class="video-caption">TIMECODES<br><small>В этой версии проекта пока нет видео</small></div></div>';
+      $('#guestVersionLabel').textContent='Нет загруженных версий'; $('#guestVersionDate').textContent='';
+    }
+    renderComments(comments);
+  } catch(e) {
+    $('#guestProjectName').textContent='Ссылка недействительна'; $('#guestClientName').textContent=e.message||'Ссылка истекла или была отозвана.';
+    $('#guestProjectStatus').hidden=true; $('#commentForm').hidden=true; $('#uploadPanel').hidden=true; $('#guestActionBar').hidden=true;
+    $('#guestAccessHint').hidden=true; msg('#guestMessage',e.message||'Не удалось открыть проект',true);
+  }
 }
 
 async function addComment(e) {
