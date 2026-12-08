@@ -51,7 +51,7 @@ async function dashboard() {
 
 async function loadProjects() {
   const box=$('#projectList'); box.innerHTML='<p class="muted-copy">Загружаем проекты…</p>';
-  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at').order('created_at',{ascending:false});
+  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at').order('created_at',{ascending:false});
   if(error) { box.textContent=error.message; return; }
   if(!projects?.length) { box.innerHTML='<div class="empty-state"><h2>Пока нет проектов</h2><p>Создайте первый проект, чтобы отправить ссылку на согласование.</p></div>'; return; }
   const {data:links,error:linkError}=await db.from('share_links').select('id,project_id,role,label,expires_at,revoked_at,created_at').in('project_id',projects.map(p=>p.id)).order('created_at',{ascending:false});
@@ -60,22 +60,22 @@ async function loadProjects() {
   box.innerHTML=projects.map(p=>{
     const linksFor=byProject.get(p.id)||[];
     const rows=linksFor.map(l=>{const expired=l.expires_at&&Date.parse(l.expires_at)<=Date.now(), disabled=!!l.revoked_at||!!expired, status=l.revoked_at?'Отозвана':expired?'Истекла':'Активна'; return `<div class="managed-link"><span>${l.role==='contractor'?'Исполнитель':'Заказчик'} · ${status}<small>До ${new Date(l.expires_at).toLocaleString('ru-RU')}</small></span>${disabled?'':`<button class="tiny" data-revoke-link="${esc(l.id)}" type="button">Отозвать</button>`}</div>`;}).join('');
-    const state=p.status==='approved'?'approved':p.status==='draft'?'draft':(['changes','needs_changes','revision'].includes(p.status)?'changes':'review');
-    const stateLabel=state==='approved'?'Согласовано':state==='draft'?'Черновик':state==='changes'?'Нужны правки':'На проверке';
-    const stateClass=state==='approved'?'status-approved':state==='draft'?'status-draft':state==='changes'?'status-changes':'status-review';
+    const state=p.archived_at?'archived':p.status==='approved'?'approved':p.status==='draft'?'draft':(['changes','needs_changes','revision'].includes(p.status)?'changes':'review');
+    const stateLabel=state==='archived'?'В архиве':state==='approved'?'Согласовано':state==='draft'?'Черновик':state==='changes'?'Нужны правки':'На проверке';
+    const stateClass=state==='archived'?'status-archived':state==='approved'?'status-approved':state==='draft'?'status-draft':state==='changes'?'status-changes':'status-review';
     const tone=(projects.indexOf(p)%4)+1;
     return `<article class="project-card" data-project-id="${esc(p.id)}" data-status="${state}" data-search="${esc((p.name+' '+(p.client_name||'')).toLowerCase())}">
       <div class="project-thumb" data-tone="${tone}" aria-hidden="true"><span>▶</span><small>VIDEO</small></div>
       <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p></div>
       <span class="status-pill ${stateClass}">${stateLabel}</span>
-      <div class="owner-review"><h3>Последние правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>
-      <div class="project-actions"><button class="primary" data-create-link="client" type="button">↗ Ссылка клиенту</button><button class="secondary" data-owner-toggle type="button">Загрузить версию</button></div>
+      <div class="owner-review" ${state==='archived'?'hidden':''}><h3>Последние правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>
+      <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">Вернуть из архива</button>':'<button class="primary" data-create-link="client" type="button">↗ Ссылка клиенту</button><button class="secondary" data-owner-toggle type="button">Загрузить версию</button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
       <div class="link-result" aria-live="polite"></div>
       <div class="owner-upload" hidden><h3>Новая версия видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить видео</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div>
       ${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}
     </article>`;
   }).join('');
-  await Promise.all([...box.querySelectorAll('.project-card')].map(card=>refreshOwnerCard(card).catch(e=>{card.querySelector('.owner-review-content').textContent=e.message;})));
+  await Promise.all([...box.querySelectorAll('.project-card:not([data-status=\"archived\"])')].map(card=>refreshOwnerCard(card).catch(e=>{card.querySelector('.owner-review-content').textContent=e.message;})));
   filterProjects();
 }
 
@@ -83,7 +83,7 @@ async function createProject(e) {
   e.preventDefault(); const {data:{user},error:userError}=await db.auth.getUser(); if(userError||!user) throw new Error('Войдите в аккаунт повторно.');
   const name=$('#projectName').value.trim(), client=$('#clientName').value.trim(); if(!name) return;
   const {error}=await db.from('projects').insert({owner_id:user.id,name,client_name:client||null,status:'review'}); if(error) throw error;
-  $('#createProjectForm').reset(); msg('#projectMessage','Проект создан.'); await loadProjects();
+  $('#createProjectForm').reset(); closeProjectModal(); msg('#projectMessage','Проект создан.'); await loadProjects();
 }
 
 
@@ -183,6 +183,9 @@ $('#signupTab').addEventListener('click',()=>authTab('signup'));
 $('#authForm').addEventListener('submit',authSubmit);
 $('#createProjectForm').addEventListener('submit',async e=>{try{await createProject(e);}catch(x){msg('#projectMessage',x.message,true);}});
 $('#projectList').addEventListener('click',async e=>{
+  const archive=e.target.closest('[data-archive-project]');
+  const restore=e.target.closest('[data-restore-project]');
+  if(archive||restore){const card=(archive||restore).closest('.project-card');const button=archive||restore;button.disabled=true;try{const {error}=await db.from('projects').update({archived_at:archive?new Date().toISOString():null}).eq('id',card.dataset.projectId);if(error)throw error;msg('#projectMessage',archive?'Проект перемещён в архив.':'Проект восстановлен.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);button.disabled=false;}return;}
   const toggle=e.target.closest('[data-owner-toggle]');
   if(toggle){const panel=toggle.closest('.project-card').querySelector('.owner-upload');panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'Загрузить версию':'Скрыть загрузку';return;}
   const r=e.target.closest('[data-revoke-link]');
@@ -196,6 +199,14 @@ $('#commentForm').addEventListener('submit',async e=>{try{await addComment(e);}c
 $('#approveBtn').addEventListener('click',async()=>{const b=$('#approveBtn');b.disabled=true;try{await approve();}catch(x){msg('#guestMessage',x.message,true);}finally{b.disabled=false;}});
 $('#uploadBtn').addEventListener('click',async()=>{try{await upload();}catch(x){msg('#guestMessage',x.message,true);}});
 $('#projectSearch').addEventListener('input',()=>filterProjects());
+function openProjectModal(){const modal=$('#newProjectModal');modal.hidden=false;document.body.classList.add('modal-open');setTimeout(()=>$('#projectName').focus(),30);}
+function closeProjectModal(){const modal=$('#newProjectModal');if(!modal)return;modal.hidden=true;document.body.classList.remove('modal-open');}
+$('#newProjectShortcut').addEventListener('click',openProjectModal);
+$('#closeProjectModal').addEventListener('click',closeProjectModal);
+$('#cancelProjectModal').addEventListener('click',closeProjectModal);
+$('#newProjectModal').addEventListener('click',e=>{if(e.target.id==='newProjectModal')closeProjectModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#newProjectModal').hidden)closeProjectModal();});
+
 document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{
   document.querySelectorAll('[data-filter]').forEach(item=>item.classList.toggle('active',item===button));
   filterProjects();
@@ -205,7 +216,7 @@ function filterProjects(){
   const filter=document.querySelector('[data-filter].active')?.dataset.filter||'all';
   document.querySelectorAll('.project-card').forEach(card=>{
     const status=card.dataset.status;
-    const statusMatch=filter==='all'||(filter==='approved'&&status==='approved')||(filter==='review'&&status==='review')||(filter==='changes'&&status==='review');
+    const statusMatch=filter==='all'?status!=='archived':filter==='archived'?status==='archived':(filter==='approved'&&status==='approved')||(filter==='review'&&status==='review')||(filter==='changes'&&status==='changes');
     card.hidden=!(statusMatch&&(card.dataset.search||'').includes(query));
   });
   const visible=[...document.querySelectorAll('.project-card')].filter(card=>!card.hidden).length;
