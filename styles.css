@@ -189,3 +189,12 @@ body:has(#guestView:not([hidden])) .timeline-notes{margin-top:10px!important;pad
  body:has(#guestView:not([hidden])) .app-main{padding:7px 10px 18px!important}
  body:has(#guestView:not([hidden])) video.real-video{height:min(42vh,360px)!important;max-height:min(42vh,360px)!important}
 }
+
+/* Client-only feedback tools */
+.client-feedback-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.client-feedback-tools #voiceRecordState{font-size:11px;color:#71839a}
+.client-feedback-tools audio{width:min(100%,260px);height:34px}
+.client-feedback-tools button.active{background:#ffe2df;color:#b42318}
+.player-frame{position:relative}
+.client-drawing-canvas{position:absolute;z-index:4;pointer-events:none;touch-action:none}
+.client-drawing-canvas.drawing-active{pointer-events:auto;cursor:crosshair;touch-action:none}
