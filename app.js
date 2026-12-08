@@ -526,7 +526,7 @@ async function startVoiceRecording(){
  voiceRecorder.onstop=()=>{voiceBlob=new Blob(chunks,{type:voiceRecorder.mimeType||'audio/webm'});const p=$('#voicePreview');p.src=URL.createObjectURL(voiceBlob);p.hidden=false;$('#voiceRecordState').textContent='Запись готова';$('#recordVoiceBtn').textContent='Перезаписать голос';voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;};
  voiceRecorder.start();$('#recordVoiceBtn').textContent='Остановить запись';$('#voiceRecordState').textContent='Идёт запись…';
 }
-async function captureCurrentVideoFrame(){
+async async function captureCurrentVideoFrame(){
  const video=$('#guestVideoStage video');
  if(!video||video.readyState<2||!video.videoWidth||!video.videoHeight)throw new Error('Дождитесь загрузки кадра видео. Скриншот не удалось создать.');
  video.pause();
