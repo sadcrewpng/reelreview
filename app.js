@@ -330,20 +330,41 @@ async function loadGuest() {
 
 let voiceBlob=null, voiceRecorder=null, voiceStream=null, drawingStrokes=[], drawingEnabled=false, activeStroke=null, drawingObserver=null, annotationFrameData=null;
 function initClientDrawing(){
- const video=$('#guestVideoStage video'),frame=$('#guestVideoStage .player-frame');if(!video||!frame)return;
- drawingObserver?.disconnect();let canvas=$('#clientDrawingCanvas');
+ const video=$('#guestVideoStage video'),frame=$('#guestVideoStage .player-frame');
+ if(!video||!frame)return;
+ drawingObserver?.disconnect();
+ let canvas=$('#clientDrawingCanvas');
  if(!canvas){canvas=document.createElement('canvas');canvas.id='clientDrawingCanvas';canvas.className='client-drawing-canvas';frame.appendChild(canvas);}
- const resize=()=>{const r=video.getBoundingClientRect(),p=frame.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.style.left=(r.left-p.left)+'px';canvas.style.top=(r.top-p.top)+'px';canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));canvas.getContext('2d').setTransform(d,0,0,d,0,0);draw();};
- function draw(){const ctx=canvas.getContext('2d'),r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);drawingStrokes.forEach(s=>{if(!s.points.length)return;ctx.beginPath();ctx.strokeStyle=s.color;ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';s.points.forEach((p,i)=>i?ctx.lineTo(p.x*r.width,p.y*r.height):ctx.moveTo(p.x*r.width,p.y*r.height));ctx.stroke();});}
- const point=e=>{const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};};
- canvas.onpointerdown=e=>{if(!drawingEnabled)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);activeStroke={color:'#ff3b30',points:[point(e)]};drawingStrokes.push(activeStroke);draw();};
- canvas.onpointermove=e=>{if(activeStroke){activeStroke.points.push(point(e));draw();}};
- canvas.onpointerup=canvas.onpointercancel=()=>{activeStroke=null;};
- drawingObserver=new ResizeObserver(resize);drawingObserver.observe(video);video.addEventListener('loadedmetadata',resize);resize();
+ const ctx=canvas.getContext('2d');
+ const resize=()=>{
+  const r=video.getBoundingClientRect(),p=frame.getBoundingClientRect(),d=Math.max(1,window.devicePixelRatio||1);
+  canvas.style.left=(r.left-p.left)+'px';canvas.style.top=(r.top-p.top)+'px';canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';
+  canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));
+  ctx.setTransform(d,0,0,d,0,0);draw();
+ };
+ function draw(){
+  const r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);
+  for(const stroke of drawingStrokes){const points=stroke.points||[];if(!points.length)continue;ctx.beginPath();ctx.strokeStyle=stroke.color||'#ff3b30';ctx.fillStyle=stroke.color||'#ff3b30';ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';
+   if(points.length===1){ctx.arc(points[0].x*r.width,points[0].y*r.height,2.8,0,Math.PI*2);ctx.fill();continue;}
+   points.forEach((point,index)=>index?ctx.lineTo(point.x*r.width,point.y*r.height):ctx.moveTo(point.x*r.width,point.y*r.height));ctx.stroke();
+  }
+ }
+ const point=e=>{const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width))),y:Math.max(0,Math.min(1,(e.clientY-r.top)/Math.max(1,r.height)))}};
+ canvas.onpointerdown=e=>{if(!drawingEnabled)return;e.preventDefault();e.stopPropagation();canvas.setPointerCapture(e.pointerId);activeStroke={color:'#ff3b30',points:[point(e)]};drawingStrokes.push(activeStroke);draw();};
+ canvas.onpointermove=e=>{if(!drawingEnabled||!activeStroke)return;e.preventDefault();activeStroke.points.push(point(e));draw();};
+ const finish=e=>{if(activeStroke){e?.preventDefault?.();activeStroke=null;}};canvas.onpointerup=finish;canvas.onpointercancel=finish;canvas.onlostpointercapture=finish;
+ drawingObserver=new ResizeObserver(resize);drawingObserver.observe(video);video.addEventListener('loadedmetadata',resize);window.addEventListener('resize',resize);resize();
  const composer=$('#annotationComposer');
- const updateComposer=()=>{if(!composer)return;composer.hidden=!annotationFrameData;composer.innerHTML=annotationFrameData?'<div class="annotation-composer-heading"><strong>Кадр прикреплён</strong><span>Рисунок будет отправлен вместе с комментарием</span></div><img class="annotation-composer-image" src="'+annotationFrameData+'" alt="Кадр видео для правки"><button type="button" class="text-button" id="removeAnnotationFrame">Удалить кадр</button>':'';$('#removeAnnotationFrame')?.addEventListener('click',()=>{annotationFrameData=null;drawingStrokes=[];draw();updateComposer();});};
- $('#drawOnVideoBtn').onclick=()=>{drawingEnabled=!drawingEnabled;canvas.classList.toggle('drawing-active',drawingEnabled);$('#drawOnVideoBtn').classList.toggle('active',drawingEnabled);$('#drawOnVideoBtn').textContent=drawingEnabled?'Завершить рисунок':'Рисовать на кадре';if(drawingEnabled){video.pause();try{const out=document.createElement('canvas'),scale=Math.min(1,640/video.videoWidth);out.width=Math.max(1,Math.round(video.videoWidth*scale));out.height=Math.max(1,Math.round(video.videoHeight*scale));const ctx=out.getContext('2d');ctx.drawImage(video,0,0,out.width,out.height);annotationFrameData=out.toDataURL('image/jpeg',0.62);updateComposer();}catch(error){msg('#guestMessage','Не удалось снять кадр. Проверьте загрузку видео и попробуйте ещё раз.',true);drawingEnabled=false;canvas.classList.remove('drawing-active');}}};
- $('#clearDrawingBtn').onclick=()=>{drawingStrokes=[];activeStroke=null;draw();};
+ const updateComposer=()=>{if(!composer)return;composer.hidden=!annotationFrameData;composer.innerHTML=annotationFrameData?'<div class="annotation-composer-heading"><strong>Кадр прикреплён</strong><span>Рисунок будет отправлен вместе с комментарием</span></div><img class="annotation-composer-image" src="'+annotationFrameData+'" alt="Кадр видео для правки"><button type="button" class="text-button" id="removeAnnotationFrame">Удалить кадр</button>':'';$('#removeAnnotationFrame')?.addEventListener('click',()=>{annotationFrameData=null;drawingStrokes=[];activeStroke=null;draw();updateComposer();});};
+ $('#drawOnVideoBtn').onclick=()=>{
+  drawingEnabled=!drawingEnabled;canvas.classList.toggle('drawing-active',drawingEnabled);canvas.style.pointerEvents=drawingEnabled?'auto':'none';
+  $('#drawOnVideoBtn').classList.toggle('active',drawingEnabled);$('#drawOnVideoBtn').textContent=drawingEnabled?'Завершить рисунок':'Рисовать на кадре';
+  if(drawingEnabled){video.pause();if(video.readyState<2||!video.videoWidth){drawingEnabled=false;canvas.classList.remove('drawing-active');canvas.style.pointerEvents='none';$('#drawOnVideoBtn').classList.remove('active');$('#drawOnVideoBtn').textContent='Рисовать на кадре';msg('#guestMessage','Дождитесь загрузки кадра видео и попробуйте снова.',true);return;}
+   try{const out=document.createElement('canvas'),scale=Math.min(1,640/video.videoWidth);out.width=Math.max(1,Math.round(video.videoWidth*scale));out.height=Math.max(1,Math.round(video.videoHeight*scale));out.getContext('2d').drawImage(video,0,0,out.width,out.height);annotationFrameData=out.toDataURL('image/jpeg',0.72);updateComposer();msg('#guestMessage','Режим рисования включён. Нарисуйте пометки прямо на видео.',false);}
+   catch(error){drawingEnabled=false;canvas.classList.remove('drawing-active');canvas.style.pointerEvents='none';$('#drawOnVideoBtn').classList.remove('active');$('#drawOnVideoBtn').textContent='Рисовать на кадре';msg('#guestMessage','Не удалось снять кадр. Проверьте загрузку видео и попробуйте ещё раз.',true);}
+  }else{msg('#guestMessage','Рисунок готов. Добавьте пояснение и отправьте правку.',false);}
+ };
+ $('#clearDrawingBtn').onclick=()=>{drawingStrokes=[];activeStroke=null;draw();msg('#guestMessage','Рисунок очищен.',false);};
 }
 async function startVoiceRecording(){
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw new Error('Браузер не поддерживает запись аудио.');
