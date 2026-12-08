@@ -292,6 +292,7 @@ async function loadGuest() {
       $('#guestVersionLabel').textContent='Нет загруженных версий'; $('#guestVersionDate').textContent='';
     }
     renderComments(comments);
+    initClientDrawing();
   } catch(e) {
     $('#guestProjectName').textContent='Ссылка недействительна'; $('#guestClientName').textContent=e.message||'Ссылка истекла или была отозвана.';
     $('#guestProjectStatus').hidden=true; $('#commentForm').hidden=true; $('#uploadPanel').hidden=true; $('#guestActionBar').hidden=true;
@@ -299,10 +300,42 @@ async function loadGuest() {
   }
 }
 
+
+let voiceBlob=null, voiceRecorder=null, voiceStream=null, drawingStrokes=[], drawingEnabled=false, activeStroke=null;
+function initClientDrawing(){
+ const video=$('#guestVideoStage video'),frame=$('#guestVideoStage .player-frame');if(!video||!frame)return;
+ let canvas=$('#clientDrawingCanvas');
+ if(!canvas){canvas=document.createElement('canvas');canvas.id='clientDrawingCanvas';canvas.className='client-drawing-canvas';frame.appendChild(canvas);}
+ const resize=()=>{const r=video.getBoundingClientRect(),p=frame.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.style.left=(r.left-p.left)+'px';canvas.style.top=(r.top-p.top)+'px';canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));canvas.getContext('2d').setTransform(d,0,0,d,0,0);draw();};
+ function draw(){const ctx=canvas.getContext('2d'),r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);drawingStrokes.forEach(s=>{if(!s.points.length)return;ctx.beginPath();ctx.strokeStyle=s.color;ctx.lineWidth=4;ctx.lineCap='round';s.points.forEach((p,i)=>i?ctx.lineTo(p.x*r.width,p.y*r.height):ctx.moveTo(p.x*r.width,p.y*r.height));ctx.stroke();});}
+ const point=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};};
+ canvas.onpointerdown=e=>{if(!drawingEnabled)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);activeStroke={color:'#ff3b30',points:[point(e)]};drawingStrokes.push(activeStroke);draw();};
+ canvas.onpointermove=e=>{if(activeStroke){activeStroke.points.push(point(e));draw();}};
+ canvas.onpointerup=canvas.onpointercancel=()=>{activeStroke=null;};
+ new ResizeObserver(resize).observe(video);video.addEventListener('loadedmetadata',resize);resize();
+ $('#drawOnVideoBtn').onclick=()=>{drawingEnabled=!drawingEnabled;canvas.classList.toggle('drawing-active',drawingEnabled);$('#drawOnVideoBtn').textContent=drawingEnabled?'Завершить рисунок':'Рисовать на видео';if(drawingEnabled)video.pause();};
+ $('#clearDrawingBtn').onclick=()=>{drawingStrokes=[];draw();};
+}
+async function startVoiceRecording(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw new Error('Браузер не поддерживает запись аудио.');
+ voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
+ const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+ voiceRecorder=new MediaRecorder(voiceStream,mime?{mimeType:mime}:undefined);const chunks=[];
+ voiceRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+ voiceRecorder.onstop=()=>{voiceBlob=new Blob(chunks,{type:voiceRecorder.mimeType||'audio/webm'});const p=$('#voicePreview');p.src=URL.createObjectURL(voiceBlob);p.hidden=false;$('#voiceRecordState').textContent='Запись готова';$('#recordVoiceBtn').textContent='Перезаписать голос';voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;};
+ voiceRecorder.start();$('#recordVoiceBtn').textContent='Остановить запись';$('#voiceRecordState').textContent='Идёт запись…';
+}
+async function uploadVoiceNote(){
+ if(!voiceBlob)return null;
+ const mime=voiceBlob.type.includes('ogg')?'audio/ogg':voiceBlob.type.includes('mp4')?'audio/mp4':'audio/webm';
+ const signed=await api({action:'create_comment_audio_url',token,size_bytes:voiceBlob.size,content_type:mime});
+ const {error}=await db.storage.from('reelreview-videos').uploadToSignedUrl(signed.path,signed.upload_token,voiceBlob,{contentType:mime,upsert:false});if(error)throw error;return signed.path;
+}
 async function addComment(e) {
-  e.preventDefault(); const body=$('#commentBody').value.trim(); if(!body) return;
-  await api({action:'add_comment',token,body,time_seconds:Number($('#commentTime').value||0),author_name:$('#commentAuthor').value.trim()||undefined,video_version_id:review?.versions?.[0]?.id||null});
-  $('#commentBody').value='';
+  e.preventDefault(); const body=$('#commentBody').value.trim(); if(voiceRecorder?.state==='recording')throw new Error('Остановите запись голоса.'); if(!body&&!voiceBlob&&!drawingStrokes.length)return;
+  const audioPath=await uploadVoiceNote();
+  await api({action:'add_comment',token,body,time_seconds:Number($('#commentTime').value||0),author_name:$('#commentAuthor').value.trim()||undefined,video_version_id:review?.versions?.[0]?.id||null,audio_path:audioPath,annotation_data:drawingStrokes});
+  $('#commentBody').value='';voiceBlob=null;drawingStrokes=[];$('#voicePreview').hidden=true;$('#voicePreview').removeAttribute('src');$('#voiceRecordState').textContent='Голосовое сообщение не записано';$('#recordVoiceBtn').textContent='Записать голос';
   msg('#guestMessage','Комментарий сохранён.');
   // Refresh only review data and comments. Keep the existing video element alive
   // so its playback position and play/pause state are not reset.
@@ -359,6 +392,7 @@ $('#projectList').addEventListener('click',async e=>{
   try{const created=await createLink(b);displayCreatedLink(b.closest('.project-card'),created.data);}catch(x){msg('#projectMessage',x.message,true);}finally{b.disabled=false;}
 });
 $('#commentForm').addEventListener('submit',async e=>{try{await addComment(e);}catch(x){msg('#guestMessage',x.message,true);}});
+$('#recordVoiceBtn').addEventListener('click',async()=>{try{if(voiceRecorder?.state==='recording')voiceRecorder.stop();else await startVoiceRecording();}catch(x){msg('#guestMessage',x.message||'Не удалось записать голос.',true);}});
 $('#approveBtn').addEventListener('click',async()=>{const b=$('#approveBtn');b.disabled=true;try{await approve();}catch(x){msg('#guestMessage',x.message,true);}finally{b.disabled=false;}});
 $('#uploadBtn').addEventListener('click',async()=>{try{await upload();}catch(x){msg('#guestMessage',x.message,true);}});
 $('#projectSearch').addEventListener('input',()=>filterProjects());
