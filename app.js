@@ -292,7 +292,7 @@ function openOwnerFeedbackModal(card,panel){
   modal.querySelector('.owner-feedback-project').textContent=card.querySelector('.project-card-heading h2')?.textContent?.trim()||'Проект';
   modal.querySelector('.owner-feedback-scroll').appendChild(panel);
   panel.hidden=false;
-  document.body.appendChild(modal);
+  $('#projectList').appendChild(modal);
   document.body.classList.add('owner-feedback-open');
   activeOwnerFeedbackCard=card;
   modal.querySelector('.owner-feedback-close').addEventListener('click',()=>closeOwnerFeedbackModal());
