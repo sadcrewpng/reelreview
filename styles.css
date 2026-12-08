@@ -344,3 +344,14 @@ body:has(#guestView:not([hidden])) .guest-comment-sidebar{
 .feedback-read-label{color:#728397;font-size:12px}
 .project-feedback-notice [data-owner-feedback-toggle]{margin-left:auto}
 .project-feedback-notice [hidden]{display:none!important}
+
+/* Realtime client feedback notifications */
+.project-feedback-notice{display:flex;align-items:center;flex-wrap:wrap;gap:9px;min-width:0}
+.feedback-unread-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #f3d49b;border-radius:999px;background:#fff7e8;color:#9a5b08;font-size:12px;font-weight:700;line-height:1.2}
+.feedback-unread-badge:not([hidden])::before{content:"";width:7px;height:7px;border-radius:50%;background:#e69b27;box-shadow:0 0 0 3px #e69b2724}
+.feedback-read-label{color:#8b9aaa;font-size:12px}
+.project-card.has-unread-feedback{border-color:#e9c98e}
+.project-card.has-unread-feedback .project-card-heading h2{color:#173b5b}
+.owner-notice-toast{position:fixed;z-index:10000;right:24px;bottom:24px;max-width:min(390px,calc(100vw - 32px));padding:14px 18px;border:1px solid #d7e7f2;border-radius:14px;background:#fff;color:#173b5b;box-shadow:0 12px 38px #183d5b24;font-size:13px;font-weight:600;line-height:1.45;opacity:0;transform:translateY(10px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+.owner-notice-toast.is-visible{opacity:1;transform:translateY(0)}
+@media(max-width:600px){.owner-notice-toast{right:16px;bottom:16px}}
