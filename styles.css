@@ -8,3 +8,22 @@
 .project-card>.link-result,.project-card>.owner-upload,.project-card>.link-manager{grid-column:2/-1}
 @media(max-width:1120px){.project-card{grid-template-columns:132px minmax(140px,1fr) 120px minmax(150px,1fr) 150px}.project-card>.owner-review{padding-left:10px}}
 @media(max-width:850px){.project-card{grid-template-columns:116px minmax(0,1fr)}.project-card>.status-pill{grid-column:2;grid-row:auto}.project-card>.owner-review{grid-column:1/-1;border-left:0;border-top:1px solid #edf2f7;padding:12px 0 0}.project-card>.project-actions{grid-column:1/-1;display:flex;flex-wrap:wrap}.project-card>.project-actions button{flex:1}.project-card>.link-result,.project-card>.owner-upload,.project-card>.link-manager{grid-column:1/-1}}
+
+/* New project modal */
+.banner-action{border:0;font:800 14px Manrope,sans-serif;cursor:pointer}
+.modal-backdrop{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:22px;background:rgba(10,31,54,.42);backdrop-filter:blur(7px)}
+.modal-backdrop[hidden]{display:none!important}
+.modal-card{position:relative;width:min(100%,480px);padding:34px;background:#fff;border:1px solid #e2edf6;border-radius:24px;box-shadow:0 28px 90px #0b315333;animation:modal-in .18s ease-out}
+@keyframes modal-in{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.modal-close{position:absolute;top:18px;right:18px;width:34px;height:34px;border:0;border-radius:50%;background:#f0f7fc;color:#58718a;font-size:23px;line-height:1;cursor:pointer}
+.modal-card h2{font-size:29px;letter-spacing:-1px;color:#132740;margin:10px 0 5px}
+.modal-card>.muted-copy{margin:0 0 24px;max-width:380px}
+.modal-form{display:grid;gap:16px}
+.modal-form>label{display:grid;gap:8px;color:#536b84;font-size:11px;font-weight:800}
+.modal-form input{width:100%;padding:13px 14px;border:1px solid #dce8f2;border-radius:12px;background:#fbfdff;color:#142840;font:500 13px Manrope,sans-serif}
+.modal-form input:focus{outline:2px solid #c7eaff;border-color:#79cafa}
+.optional-label{font-size:10px;color:#9aa8b7;font-weight:500}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:8px}
+.modal-actions .secondary,.modal-actions .primary{min-width:112px;padding:12px 18px}
+body.modal-open{overflow:hidden}
+@media(max-width:520px){.modal-card{padding:27px 22px;border-radius:20px}.modal-card h2{font-size:25px}.modal-actions>*{flex:1}}
