@@ -109,7 +109,13 @@ async function loadGuest() {
 async function addComment(e) {
   e.preventDefault(); const body=$('#commentBody').value.trim(); if(!body) return;
   await api({action:'add_comment',token,body,time_seconds:Number($('#commentTime').value||0),author_name:$('#commentAuthor').value.trim()||undefined,video_version_id:review?.versions?.[0]?.id||null});
-  $('#commentBody').value=''; msg('#guestMessage','Комментарий сохранён.'); await loadGuest();
+  $('#commentBody').value='';
+  msg('#guestMessage','Комментарий сохранён.');
+  // Refresh only review data and comments. Keep the existing video element alive
+  // so its playback position and play/pause state are not reset.
+  const refreshed = await api({action:'get_review',token});
+  review = refreshed;
+  renderComments(refreshed.comments);
 }
 async function approve() { await api({action:'approve',token}); msg('#guestMessage','Текущая версия принята.'); await loadGuest(); }
 function duration(file) { return new Promise((resolve,reject)=>{const u=URL.createObjectURL(file),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{URL.revokeObjectURL(u);resolve(Number.isFinite(v.duration)?v.duration:null);};v.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('Не удалось прочитать длительность видео'));};v.src=u;}); }
