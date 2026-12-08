@@ -60,9 +60,22 @@ async function loadProjects() {
   box.innerHTML=projects.map(p=>{
     const linksFor=byProject.get(p.id)||[];
     const rows=linksFor.map(l=>{const expired=l.expires_at&&Date.parse(l.expires_at)<=Date.now(), disabled=!!l.revoked_at||!!expired, status=l.revoked_at?'Отозвана':expired?'Истекла':'Активна'; return `<div class="managed-link"><span>${l.role==='contractor'?'Исполнитель':'Заказчик'} · ${status}<small>До ${new Date(l.expires_at).toLocaleString('ru-RU')}</small></span>${disabled?'':`<button class="tiny" data-revoke-link="${esc(l.id)}" type="button">Отозвать</button>`}</div>`;}).join('');
-    return `<article class="project-card" data-project-id="${esc(p.id)}"><div class="project-card-heading"><div><h2>${esc(p.name)}</h2><p>${esc(p.client_name||'Клиент не указан')}</p></div><span class="status-pill">${p.status==='approved'?'Принято':p.status==='draft'?'Черновик':'На согласовании'}</span></div><div class="project-actions"><button class="primary" data-create-link="client" type="button">Ссылка клиенту</button></div><div class="link-result" aria-live="polite"></div><div class="owner-upload"><h3>Загрузить видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить версию</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div><div class="owner-review"><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}</article>`;
+    const state=p.status==='approved'?'approved':p.status==='draft'?'draft':'review';
+    const stateLabel=state==='approved'?'Согласовано':state==='draft'?'Черновик':'На проверке';
+    const stateClass=state==='approved'?'status-approved':state==='draft'?'status-draft':'status-review';
+    const tone=(projects.indexOf(p)%4)+1;
+    return `<article class="project-card" data-project-id="${esc(p.id)}" data-status="${state}" data-search="${esc((p.name+' '+(p.client_name||'')).toLowerCase())}">
+      <div class="project-thumb" data-tone="${tone}" aria-hidden="true"><span>▶</span><small>VIDEO</small></div>
+      <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p><span class="status-pill ${stateClass}">${stateLabel}</span></div>
+      <div class="project-actions"><button class="primary" data-create-link="client" type="button">↗ Ссылка клиенту</button><button class="secondary" data-owner-toggle type="button">Загрузить версию</button></div>
+      <div class="link-result" aria-live="polite"></div>
+      <div class="owner-upload" hidden><h3>Новая версия видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить видео</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div>
+      <div class="owner-review"><h3>Последние правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>
+      ${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}
+    </article>`;
   }).join('');
   await Promise.all([...box.querySelectorAll('.project-card')].map(card=>refreshOwnerCard(card).catch(e=>{card.querySelector('.owner-review-content').textContent=e.message;})));
+  filterProjects();
 }
 
 async function createProject(e) {
@@ -169,6 +182,8 @@ $('#signupTab').addEventListener('click',()=>authTab('signup'));
 $('#authForm').addEventListener('submit',authSubmit);
 $('#createProjectForm').addEventListener('submit',async e=>{try{await createProject(e);}catch(x){msg('#projectMessage',x.message,true);}});
 $('#projectList').addEventListener('click',async e=>{
+  const toggle=e.target.closest('[data-owner-toggle]');
+  if(toggle){const panel=toggle.closest('.project-card').querySelector('.owner-upload');panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'Загрузить версию':'Скрыть загрузку';return;}
   const r=e.target.closest('[data-revoke-link]');
   if(r){r.disabled=true;try{await api({action:'revoke_link',link_id:r.dataset.revokeLink});msg('#projectMessage','Ссылка отозвана.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);r.disabled=false;}return;}
   const uploadButton=e.target.closest('[data-owner-upload]');
@@ -179,6 +194,22 @@ $('#projectList').addEventListener('click',async e=>{
 $('#commentForm').addEventListener('submit',async e=>{try{await addComment(e);}catch(x){msg('#guestMessage',x.message,true);}});
 $('#approveBtn').addEventListener('click',async()=>{const b=$('#approveBtn');b.disabled=true;try{await approve();}catch(x){msg('#guestMessage',x.message,true);}finally{b.disabled=false;}});
 $('#uploadBtn').addEventListener('click',async()=>{try{await upload();}catch(x){msg('#guestMessage',x.message,true);}});
+$('#projectSearch').addEventListener('input',()=>filterProjects());
+document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{
+  document.querySelectorAll('[data-filter]').forEach(item=>item.classList.toggle('active',item===button));
+  filterProjects();
+}));
+function filterProjects(){
+  const query=($('#projectSearch')?.value||'').trim().toLowerCase();
+  const filter=document.querySelector('[data-filter].active')?.dataset.filter||'all';
+  document.querySelectorAll('.project-card').forEach(card=>{
+    const status=card.dataset.status;
+    const statusMatch=filter==='all'||(filter==='approved'&&status==='approved')||(filter==='review'&&status==='review')||(filter==='changes'&&status==='review');
+    card.hidden=!(statusMatch&&(card.dataset.search||'').includes(query));
+  });
+  const visible=[...document.querySelectorAll('.project-card')].filter(card=>!card.hidden).length;
+  const counter=$('#projectCount'); if(counter) counter.textContent=`${visible} ${visible===1?'проект':visible>=2&&visible<=4?'проекта':'проектов'}`;
+}
 $('#signOutBtn').addEventListener('click',async()=>{await db.auth.signOut();await dashboard();});
 
 if(token) await loadGuest();
