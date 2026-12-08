@@ -173,14 +173,17 @@ async function createProject(e) {
 }
 
 
-async function refreshOwnerCard(card) {
-  const data=await api({action:'owner_review',project_id:card.dataset.projectId});
+async function refreshOwnerCard(card, offset=0, append=false) {
+  const data=await api({action:'owner_review',project_id:card.dataset.projectId,offset});
   const box=card.querySelector('.owner-review-content');
   const versions=data.versions||[], comments=data.comments||[];
   const latest=versions[0];
   const versionHtml=latest? `<p class="owner-current-version">Текущая версия: <strong>v${latest.version_number}</strong> · ${new Date(latest.created_at).toLocaleString('ru-RU')}</p>`:'<p class="muted-copy">Видео ещё не загружено.</p>';
-  const commentsHtml=comments.length?comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p>${c.audio_url?`<audio controls preload="none" src="${esc(c.audio_url)}"></audio>`:''}${Array.isArray(c.annotation_data)&&c.annotation_data.length?`<div class="owner-annotation">${annotationSvg(c.annotation_data)}</div>`:''}<small>${new Date(c.created_at).toLocaleString('ru-RU')}</small><div class="owner-comment-actions"><select data-comment-status="${c.id}"><option value="open" ${c.status==='open'?'selected':''}>Открыто</option><option value="in_progress" ${c.status==='in_progress'?'selected':''}>В работе</option><option value="done" ${c.status==='done'?'selected':''}>Выполнено</option></select><button type="button" class="secondary" data-save-comment-status="${c.id}">Сохранить статус</button></div></div></div>`).join(''):'<p class="muted-copy">Пока нет правок от клиента.</p>';
-  box.innerHTML=versionHtml+commentsHtml;
+  const commentsHtml=comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p>${c.audio_url?`<audio controls preload="none" src="${esc(c.audio_url)}"></audio>`:''}${Array.isArray(c.annotation_data)&&c.annotation_data.length?`<div class="owner-annotation">${annotationSvg(c.annotation_data)}</div>`:''}<small>${new Date(c.created_at).toLocaleString('ru-RU')}</small><div class="owner-comment-actions"><select data-comment-status="${c.id}"><option value="open" ${c.status==='open'?'selected':''}>Открыто</option><option value="in_progress" ${c.status==='in_progress'?'selected':''}>В работе</option><option value="done" ${c.status==='done'?'selected':''}>Выполнено</option></select><button type="button" class="secondary" data-save-comment-status="${c.id}">Сохранить статус</button></div></div></div>`).join('');
+  const oldList=box.querySelector('.owner-comments-list');
+  const listHtml=append&&oldList?oldList.innerHTML+commentsHtml:commentsHtml;
+  const total=Number(data.comments_count)||0, loaded=Math.min(offset+comments.length,total);
+  box.innerHTML=versionHtml+`<div class="owner-comments-summary">Показано ${loaded} из ${total} правок</div><div class="owner-comments-list">${listHtml||'<p class="muted-copy">Пока нет правок от клиента.</p>'}</div>${loaded<total?`<button type="button" class="secondary owner-load-more" data-owner-load-more data-offset="${loaded}">Показать ещё 10 правок</button>`:''}`;
 }
 async function uploadOwnerVersion(button) {
   const card=button.closest('.project-card'), file=card.querySelector('[data-owner-file]').files?.[0];
@@ -435,6 +438,8 @@ $('#signupTab').addEventListener('click',()=>authTab('signup'));
 $('#authForm').addEventListener('submit',authSubmit);
 $('#createProjectForm').addEventListener('submit',async e=>{try{await createProject(e);}catch(x){msg('#projectMessage',x.message,true);}});
 $('#projectList').addEventListener('click',async e=>{
+  const more=e.target.closest('[data-owner-load-more]');
+  if(more){const card=more.closest('.project-card'),offset=Number(more.dataset.offset)||0;more.disabled=true;more.textContent='Загружаем…';try{await refreshOwnerCard(card,offset,true);}catch(error){more.disabled=false;more.textContent='Повторить загрузку';msg('#projectMessage',error.message,true);}return;}
   const saveStatus=e.target.closest('[data-save-comment-status]');
   if(saveStatus){const card=saveStatus.closest('.project-card'),id=saveStatus.dataset.saveCommentStatus,status=card.querySelector('[data-comment-status="'+id+'"]').value;saveStatus.disabled=true;try{await api({action:'update_comment_status',project_id:card.dataset.projectId,comment_id:id,status});await refreshOwnerCard(card);}catch(error){msg('#projectMessage',error.message,true);}finally{saveStatus.disabled=false;}return;}
 
