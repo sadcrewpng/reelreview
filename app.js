@@ -111,6 +111,7 @@ async function savePassword(e) {
 }
 
 async function dashboard() {
+  document.body.classList.remove('client-review-mode');
   const {data:{user},error}=await db.auth.getUser();
   if(error||!user) { show('#authView'); $('#signOutBtn').hidden=true; return; }
   applyAccountProfile(user);
@@ -254,6 +255,7 @@ function setupPlayer(src) {
   return v;
 }
 async function loadGuest() {
+  document.body.classList.add('client-review-mode');
   show('#guestView'); $('#signOutBtn').hidden=true; $('#headerCaption').textContent='Приватный просмотр';
   try {
     review=await api({action:'get_review',token}); const {project,permissions,versions,comments}=review;
