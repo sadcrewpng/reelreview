@@ -136,12 +136,15 @@ async function dashboard() {
 
 async function loadProjects() {
   const box=$('#projectList'); box.innerHTML='<p class="muted-copy">Загружаем проекты…</p>';
-  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at').order('created_at',{ascending:false});
+  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at,owner_last_viewed_at').order('created_at',{ascending:false});
   if(error) { box.textContent=error.message; return; }
   if(!projects?.length) { box.innerHTML='<div class="empty-state"><h2>Пока нет проектов</h2><p>Создайте первый проект, чтобы отправить ссылку на согласование.</p></div>'; return; }
   const {data:links,error:linkError}=await db.from('share_links').select('id,project_id,role,label,expires_at,revoked_at,created_at').in('project_id',projects.map(p=>p.id)).order('created_at',{ascending:false});
   if(linkError) { box.textContent=linkError.message; return; }
   const byProject=new Map(); for(const l of links||[]) byProject.set(l.project_id,[...(byProject.get(l.project_id)||[]),l]);
+  const {data:unreadRows,error:unreadError}=await db.rpc('get_owner_project_unread_counts');
+  if(unreadError){box.textContent=unreadError.message;return;}
+  const unreadByProject=new Map((unreadRows||[]).map(row=>[row.project_id,Number(row.unread_count)||0]));
   box.innerHTML=projects.map(p=>{
     const linksFor=byProject.get(p.id)||[];
     const rows=linksFor.map(l=>{const expired=l.expires_at&&Date.parse(l.expires_at)<=Date.now(), disabled=!!l.revoked_at||!!expired, status=l.revoked_at?'Отозвана':expired?'Истекла':'Активна'; return `<div class="managed-link"><span>${l.role==='contractor'?'Исполнитель':'Заказчик'} · ${status}<small>До ${new Date(l.expires_at).toLocaleString('ru-RU')}</small></span>${disabled?'':`<button class="tiny" data-revoke-link="${esc(l.id)}" type="button">Отозвать</button>`}</div>`;}).join('');
@@ -153,7 +156,7 @@ async function loadProjects() {
       <div class="project-thumb" data-tone="${tone}" aria-hidden="true"><span>▶</span><small>VIDEO</small></div>
       <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p></div>
       <span class="status-pill ${stateClass}">${stateLabel}</span>
-      <div class="owner-review" ${state==='archived'?'hidden':''}><h3>Последние правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>
+      <div class="project-feedback-notice" ${state==='archived'?'hidden':''}><span class="feedback-unread-badge" data-unread-badge ${unreadByProject.get(p.id)?'':'hidden'}>${unreadByProject.get(p.id)||0} новых</span><span class="feedback-read-label" data-read-label ${unreadByProject.get(p.id)?'hidden':''}>Нет новых правок</span><button type="button" class="secondary" data-owner-feedback-toggle>Открыть правки</button></div><div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Открыть правки», чтобы загрузить комментарии.</p></div></div>
       <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">Вернуть из архива</button>':'<button class="primary" data-create-link="client" type="button">↗ Ссылка клиенту</button><button class="secondary" data-owner-toggle type="button">Загрузить версию</button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
       <div class="link-result" aria-live="polite"></div>
       <div class="owner-upload" hidden><h3>Новая версия видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить видео</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div>
@@ -161,7 +164,6 @@ async function loadProjects() {
     </article>`;
   }).join('');
   box.querySelectorAll('.project-card').forEach(restoreSavedClientLink);
-  await Promise.all([...box.querySelectorAll('.project-card:not([data-status=\"archived\"])')].map(card=>refreshOwnerCard(card).catch(e=>{card.querySelector('.owner-review-content').textContent=e.message;})));
   filterProjects();
 }
 
@@ -438,6 +440,14 @@ $('#signupTab').addEventListener('click',()=>authTab('signup'));
 $('#authForm').addEventListener('submit',authSubmit);
 $('#createProjectForm').addEventListener('submit',async e=>{try{await createProject(e);}catch(x){msg('#projectMessage',x.message,true);}});
 $('#projectList').addEventListener('click',async e=>{
+  const feedbackToggle=e.target.closest('[data-owner-feedback-toggle]');
+  if(feedbackToggle){
+    const card=feedbackToggle.closest('.project-card'),panel=card.querySelector('.owner-review');
+    const opening=panel.hidden;panel.hidden=!opening;
+    feedbackToggle.textContent=opening?'Скрыть правки':'Открыть правки';
+    if(opening){feedbackToggle.disabled=true;try{await refreshOwnerCard(card);const badge=card.querySelector('[data-unread-badge]'),label=card.querySelector('[data-read-label]');badge.hidden=true;badge.textContent='0 новых';label.hidden=false;}catch(error){msg('#projectMessage',error.message,true);}finally{feedbackToggle.disabled=false;}}
+    return;
+  }
   const more=e.target.closest('[data-owner-load-more]');
   if(more){const card=more.closest('.project-card'),offset=Number(more.dataset.offset)||0;more.disabled=true;more.textContent='Загружаем…';try{await refreshOwnerCard(card,offset,true);}catch(error){more.disabled=false;more.textContent='Повторить загрузку';msg('#projectMessage',error.message,true);}return;}
   const saveStatus=e.target.closest('[data-save-comment-status]');
