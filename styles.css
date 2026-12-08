@@ -338,3 +338,9 @@ body:has(#guestView:not([hidden])) .guest-comment-sidebar{
  .owner-comment-actions select,.owner-comment-actions button{flex:1 1 100%}
  .owner-comments-list{max-height:65vh}
 }
+
+.project-feedback-notice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;padding:11px 13px;border:1px solid #e3edf5;border-radius:12px;background:#f8fbfe}
+.feedback-unread-badge{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:#fff0d9;color:#9a5a00;font-size:12px;font-weight:700}
+.feedback-read-label{color:#728397;font-size:12px}
+.project-feedback-notice [data-owner-feedback-toggle]{margin-left:auto}
+.project-feedback-notice [hidden]{display:none!important}
