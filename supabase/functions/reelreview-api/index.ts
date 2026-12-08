@@ -133,7 +133,7 @@ async function getReview(admin: ReturnType<typeof createClient>, link: Record<st
       .eq("project_id", link.project_id)
       .order("version_number", { ascending: false }),
     admin.from("comments")
-      .select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at")
+      .select("id, video_version_id, time_seconds, body, author_name, status, audio_path, screenshot_path, annotation_data, created_at")
       .eq("project_id", link.project_id)
       .order("time_seconds", { ascending: true }),
   ]);
@@ -152,11 +152,16 @@ async function getReview(admin: ReturnType<typeof createClient>, link: Record<st
 
   const safeComments = await Promise.all((comments ?? []).map(async (comment) => {
     let audio_url: string | null = null;
+    let screenshot_url: string | null = null;
     if (comment.audio_path) {
       const { data } = await admin.storage.from(BUCKET).createSignedUrl(comment.audio_path, 600);
       audio_url = data?.signedUrl ?? null;
     }
-    return { ...comment, audio_url };
+    if (comment.screenshot_path) {
+      const { data } = await admin.storage.from(BUCKET).createSignedUrl(comment.screenshot_path, 600);
+      screenshot_url = data?.signedUrl ?? null;
+    }
+    return { ...comment, audio_url, screenshot_url };
   }));
 
   return {
@@ -268,11 +273,16 @@ Deno.serve(async (req: Request) => {
         if (versionsError || commentsError) throw new ApiError("Не удалось загрузить данные проекта", 500);
         const safeComments = await Promise.all((comments ?? []).map(async (comment) => {
           let audio_url: string | null = null;
+          let screenshot_url: string | null = null;
           if (comment.audio_path) {
             const { data } = await admin.storage.from(BUCKET).createSignedUrl(comment.audio_path, 600);
             audio_url = data?.signedUrl ?? null;
           }
-          return { ...comment, audio_url };
+          if (comment.screenshot_path) {
+            const { data } = await admin.storage.from(BUCKET).createSignedUrl(comment.screenshot_path, 600);
+            screenshot_url = data?.signedUrl ?? null;
+          }
+          return { ...comment, audio_url, screenshot_url };
         }));
         return json({ versions: versions ?? [], comments: safeComments, comments_count: commentsCount ?? 0, comments_offset: commentOffset, comments_limit: commentLimit });
       }
@@ -320,6 +330,18 @@ Deno.serve(async (req: Request) => {
       return json(await getReview(admin, link));
     }
 
+
+    if (body.action === "create_comment_screenshot_url") {
+      if (!link.can_comment) throw new ApiError("Для этой ссылки отправка комментариев отключена", 403);
+      const sizeBytes = Number(body.size_bytes);
+      if (!Number.isFinite(sizeBytes) || sizeBytes < 1 || sizeBytes > 3 * 1024 * 1024) throw new ApiError("Скриншот должен быть не более 3 МиБ");
+      if (body.content_type !== "image/jpeg") throw new ApiError("Скриншот должен быть в формате JPEG");
+      const path = `${link.project_id}/frame-${crypto.randomUUID()}.jpg`;
+      const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+      if (error || !data) throw new ApiError("Не удалось подготовить загрузку скриншота", 500);
+      return json({ path, upload_token: data.token });
+    }
+
     if (body.action === "create_comment_audio_url") {
       if (!link.can_comment) throw new ApiError("Для этой ссылки запись комментариев отключена", 403);
       const sizeBytes = Number(body.size_bytes);
@@ -337,6 +359,7 @@ Deno.serve(async (req: Request) => {
       if (!link.can_comment) throw new ApiError("Для этой ссылки комментарии отключены", 403);
       const text = typeof body.body === "string" ? body.body.trim() : "";
       const audioPath = typeof body.audio_path === "string" ? body.audio_path : null;
+      const screenshotPath = typeof body.screenshot_path === "string" ? body.screenshot_path : null;
       const rawAnnotation = Array.isArray(body.annotation_data) ? body.annotation_data : [];
       if (rawAnnotation.length > 101) throw new ApiError("Слишком много элементов разметки");
       let totalPoints = 0;
@@ -364,6 +387,7 @@ Deno.serve(async (req: Request) => {
       if ((!text && !audioPath && !annotationData.length) || text.length > 2000) throw new ApiError("Добавьте текст, голосовое сообщение или рисунок");
       if (annotationData.length > 100) throw new ApiError("Слишком много штрихов на рисунке");
       if (audioPath && !audioPath.startsWith(`${link.project_id}/voice-`)) throw new ApiError("Некорректный аудиофайл");
+      if (!screenshotPath || !screenshotPath.startsWith(`${link.project_id}/frame-`) || !screenshotPath.endsWith(".jpg")) throw new ApiError("Для каждой правки требуется автоматический скриншот кадра видео");
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10800) {
         throw new ApiError("Некорректный таймкод");
       }
@@ -391,6 +415,7 @@ Deno.serve(async (req: Request) => {
         time_seconds: seconds,
         body: text || (audioPath ? "Голосовой комментарий" : "Комментарий с рисунком"),
         audio_path: audioPath,
+        screenshot_path: screenshotPath,
         annotation_data: annotationData,
         status: "open",
       }).select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at").single();
