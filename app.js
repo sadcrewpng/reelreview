@@ -278,8 +278,11 @@ function seekVideo(seconds) {
 }
 function setupPlayer(src) {
   const stage=$('#guestVideoStage');
-  stage.innerHTML='<div class="player-frame"><video class="real-video" playsinline preload="metadata" src="'+esc(src)+'"></video><div class="player-controls"><button id="playerPlay" class="player-play" type="button" aria-label="Воспроизвести">▶</button><span id="playerElapsed">0:00</span><div class="player-track" id="playerTrack" role="slider" tabindex="0" aria-label="Перемотка видео" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="player-track-bg"></div><div class="timeline-progress" id="timelineProgress"></div><div id="videoTimeline"></div></div><span id="playerDuration">0:00</span><button id="playerMute" class="player-icon" type="button" aria-label="Выключить звук">◖))</button><button id="playerFullscreen" class="player-icon" type="button" aria-label="На весь экран">⛶</button></div></div>';
+  stage.innerHTML='<div class="player-frame"><video class="real-video" playsinline preload="metadata"></video><div class="player-controls"><button id="playerPlay" class="player-play" type="button" aria-label="Воспроизвести">▶</button><span id="playerElapsed">0:00</span><div class="player-track" id="playerTrack" role="slider" tabindex="0" aria-label="Перемотка видео" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="player-track-bg"></div><div class="timeline-progress" id="timelineProgress"></div><div id="videoTimeline"></div></div><span id="playerDuration">0:00</span><button id="playerMute" class="player-icon" type="button" aria-label="Выключить звук">◖))</button><button id="playerFullscreen" class="player-icon" type="button" aria-label="На весь экран">⛶</button></div></div>';
   const v=stage.querySelector('video');
+  v.crossOrigin='anonymous';
+  v.src=src;
+  v.addEventListener('error',()=>msg('#guestMessage','Не удалось загрузить видео. Проверьте доступ к файлу и CORS настройки хранилища.',true),{once:true});
   $('#playerPlay').addEventListener('click',()=>v.paused?v.play():v.pause());
   $('#playerMute').addEventListener('click',()=>{v.muted=!v.muted;$('#playerMute').textContent=v.muted?'◖×':'◖))';});
   $('#playerFullscreen').addEventListener('click',()=>{if(stage.requestFullscreen)stage.requestFullscreen();else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();});
@@ -361,7 +364,7 @@ function initClientDrawing(){
   $('#drawOnVideoBtn').classList.toggle('active',drawingEnabled);$('#drawOnVideoBtn').textContent=drawingEnabled?'Завершить рисунок':'Рисовать на кадре';
   if(drawingEnabled){video.pause();if(video.readyState<2||!video.videoWidth){drawingEnabled=false;canvas.classList.remove('drawing-active');canvas.style.pointerEvents='none';$('#drawOnVideoBtn').classList.remove('active');$('#drawOnVideoBtn').textContent='Рисовать на кадре';msg('#guestMessage','Дождитесь загрузки кадра видео и попробуйте снова.',true);return;}
    try{const out=document.createElement('canvas'),scale=Math.min(1,640/video.videoWidth);out.width=Math.max(1,Math.round(video.videoWidth*scale));out.height=Math.max(1,Math.round(video.videoHeight*scale));out.getContext('2d').drawImage(video,0,0,out.width,out.height);annotationFrameData=out.toDataURL('image/jpeg',0.72);updateComposer();msg('#guestMessage','Режим рисования включён. Нарисуйте пометки прямо на видео.',false);}
-   catch(error){drawingEnabled=false;canvas.classList.remove('drawing-active');canvas.style.pointerEvents='none';$('#drawOnVideoBtn').classList.remove('active');$('#drawOnVideoBtn').textContent='Рисовать на кадре';msg('#guestMessage','Не удалось снять кадр. Проверьте загрузку видео и попробуйте ещё раз.',true);}
+   catch(error){drawingEnabled=false;canvas.classList.remove('drawing-active');canvas.style.pointerEvents='none';$('#drawOnVideoBtn').classList.remove('active');$('#drawOnVideoBtn').textContent='Рисовать на кадре';const reason=error?.name==='SecurityError'?'Браузер заблокировал снимок кадра из-за CORS. Перезагрузите страницу и попробуйте снова.':'Не удалось получить изображение кадра. Убедитесь, что видео загружено и остановлено.';msg('#guestMessage',reason,true);}
   }else{msg('#guestMessage','Рисунок готов. Добавьте пояснение и отправьте правку.',false);}
  };
  $('#clearDrawingBtn').onclick=()=>{drawingStrokes=[];activeStroke=null;draw();msg('#guestMessage','Рисунок очищен.',false);};
