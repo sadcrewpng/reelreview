@@ -87,19 +87,22 @@
 
       <section class="guest-view" id="guestView" hidden>
         <div class="guest-heading">
-          <div><span class="eyebrow" id="guestRole">ПРОСМОТР ПРОЕКТА</span><h1 id="guestProjectName">Загрузка проекта…</h1><p class="muted-copy" id="guestClientName"></p></div>
-          <span class="status-pill" id="guestProjectStatus">На согласовании</span>
+          <div><span class="eyebrow" id="guestRole">ПРИВАТНЫЙ ПРОСМОТР</span><h1 id="guestProjectName">Загрузка проекта…</h1><p class="muted-copy" id="guestClientName"></p></div>
+          <div class="guest-heading-right"><span class="status-pill" id="guestProjectStatus">На согласовании</span><div class="guest-action-bar" id="guestActionBar" hidden>
+            <div id="uploadPanel" class="guest-upload-panel" hidden><label for="videoFile">Новая версия</label><input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" /><button class="secondary" id="uploadBtn" type="button">Загрузить</button></div>
+            <button class="primary" id="approveBtn" hidden>✓ Принять версию</button>
+          </div></div>
         </div>
-        <div class="workspace guest-workspace">
+        <div class="guest-workspace">
           <div class="main-column">
             <div class="video-card">
               <div class="video-stage" id="guestVideoStage">
-                <div class="fake-video"><div class="play-ring">▶</div><div class="video-caption">TIMECODES<br><small>В этой версии проекта пока нет видео</small></div></div>
+                <div class="fake-video"><div class="video-caption">TIMECODES<br><small>В этой версии проекта пока нет видео</small></div></div>
               </div>
               <div class="version-row"><span id="guestVersionLabel">Нет загруженных версий</span><span class="muted" id="guestVersionDate"></span></div>
             </div>
             <div class="timeline-notes">
-              <div class="section-head"><div><h2>Правки по таймкоду</h2><p>Комментарии видны участникам проекта по этой ссылке.</p></div></div>
+              <div class="section-head"><div><h2>Комментарии по таймкодам</h2><p>Нажмите на комментарий, чтобы перейти к нужному моменту видео.</p></div><span class="note-count" id="noteCount"></span></div>
               <div class="notes-list" id="guestComments"></div>
               <form class="comment-form" id="commentForm" hidden>
                 <label for="commentTime">Таймкод, секунды</label><input id="commentTime" type="number" min="0" step="0.1" value="0" />
@@ -108,22 +111,11 @@
                 <button class="primary" type="submit">Отправить правку</button>
               </form>
             </div>
-          </div>
-          <aside class="sidebar guest-sidebar">
-            <div class="side-head"><div><h2>Действия</h2><p>Доступ по приватной ссылке</p></div><span class="online-dot">●</span></div>
-            <div id="uploadPanel" hidden>
-              <label for="videoFile">Новая версия видео</label>
-              <input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" />
-              <button class="secondary wide" id="uploadBtn" type="button">Загрузить версию</button>
-              <p class="hint">До 50 МиБ. Поддерживаются MP4, MOV, WebM и MKV.</p>
-              <div class="side-divider"></div>
-            </div>
-            <button class="secondary wide" id="approveBtn" hidden>✓ Принять текущую версию</button>
-            <p class="hint" id="guestAccessHint">Возможности определяются владельцем проекта.</p>
             <p class="form-message" id="guestMessage" role="status"></p>
-          </aside>
+            <p class="hint" id="guestAccessHint" hidden></p>
+          </div>
         </div>
-      </section>
+      
     </section>
   </main>
   <script src="./config.js"></script>
