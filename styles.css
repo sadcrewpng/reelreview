@@ -233,3 +233,20 @@ body:has(#guestView:not([hidden])) .timeline-notes{margin-top:10px!important;pad
 .annotation-svg{display:block;width:100%;height:auto;aspect-ratio:1000/563}
 .owner-annotation{max-width:360px}
 .note-client .comment-audio{display:block;max-width:min(100%,320px);height:34px}
+
+/* Clear, readable client feedback cards and frame attachment */
+.guest-view .notes-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.guest-view .note-client{display:flex!important;flex-direction:column;align-items:stretch;gap:9px;width:100%;min-width:0;box-sizing:border-box;padding:14px 16px;overflow:hidden}
+.guest-view .note-client-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0}
+.guest-view .note-client .note-time{display:inline-flex;flex:0 0 auto;width:auto;padding:0;border:0;background:none;color:#087ec9;font-size:13px;font-weight:800;white-space:nowrap}
+.guest-view .note-client .note-text{display:block;width:100%;min-width:0;margin:0;color:#314c68;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.guest-view .note-client .comment-status{display:inline-flex;flex:0 0 auto;font-size:11px;color:#6c8298;white-space:nowrap}
+.guest-view .note-client .annotation-preview{display:block;width:100%;max-width:560px;box-sizing:border-box;margin:2px 0;padding:0;overflow:hidden;border:1px solid #dce7f0;border-radius:10px;background:#102130}
+.guest-view .note-client .annotation-svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.guest-view .note-client .note-author{display:block;width:100%;margin-top:1px;font-size:11px;color:#8295a8;overflow-wrap:anywhere}
+.annotation-composer{margin:12px 0;padding:12px;border:1px solid #b9dff2;border-radius:12px;background:#f2faff}
+.annotation-composer[hidden]{display:none!important}
+.annotation-composer-heading{display:flex;flex-direction:column;gap:3px;margin-bottom:9px;color:#174568;font-size:13px}
+.annotation-composer-heading span{font-size:11px;color:#67849a}
+.annotation-composer-image{display:block;width:100%;max-width:480px;aspect-ratio:16/9;object-fit:contain;border-radius:8px;background:#0b1724}
+.annotation-composer .text-button{margin-top:8px;border:0;background:none;color:#a33b36;font-size:12px;cursor:pointer}
