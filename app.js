@@ -160,6 +160,7 @@ async function loadProjects() {
       ${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}
     </article>`;
   }).join('');
+  box.querySelectorAll('.project-card').forEach(restoreSavedClientLink);
   await Promise.all([...box.querySelectorAll('.project-card:not([data-status=\"archived\"])')].map(card=>refreshOwnerCard(card).catch(e=>{card.querySelector('.owner-review-content').textContent=e.message;})));
   filterProjects();
 }
@@ -202,14 +203,25 @@ async function uploadOwnerVersion(button) {
   } finally {button.disabled=false;button.textContent=label;}
 }
 
+const clientLinkStorageKey = projectId => 'timecodes-client-link-v1:' + projectId;
 function displayCreatedLink(card, d) {
   const url=d.share_url||`${location.origin}/?share=${encodeURIComponent(d.token)}`;
+  try{localStorage.setItem(clientLinkStorageKey(card.dataset.projectId),JSON.stringify({url,expires_at:d.expires_at}));}catch{}
   const box=card.querySelector('.link-result');
-  box.innerHTML=`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="tiny" data-copy-link type="button">Копировать</button><span class="link-expiry">Действует до ${new Date(d.expires_at).toLocaleString('ru-RU')}</span>`;
+  box.innerHTML=`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="tiny" data-copy-link type="button">Копировать</button><span class="link-expiry">Активна до ${new Date(d.expires_at).toLocaleString('ru-RU')}</span>`;
   box.querySelector('[data-copy-link]').addEventListener('click',async()=>{await navigator.clipboard.writeText(url);box.querySelector('[data-copy-link]').textContent='Скопировано';});
+}
+function restoreSavedClientLink(card){
+  let saved;try{saved=JSON.parse(localStorage.getItem(clientLinkStorageKey(card.dataset.projectId))||'null');}catch{}
+  if(!saved?.url||!saved.expires_at||Date.parse(saved.expires_at)<=Date.now()){try{localStorage.removeItem(clientLinkStorageKey(card.dataset.projectId));}catch{}return;}
+  displayCreatedLink(card,{share_url:saved.url,expires_at:saved.expires_at});
+  const button=card.querySelector('[data-create-link]');if(button)button.textContent='↗ Открыть ссылку';
 }
 async function createLink(button) {
   const card=button.closest('.project-card');
+  let saved;try{saved=JSON.parse(localStorage.getItem(clientLinkStorageKey(card.dataset.projectId))||'null');}catch{}
+  if(saved?.url&&saved.expires_at&&Date.parse(saved.expires_at)>Date.now())return {projectId:card.dataset.projectId,data:{share_url:saved.url,expires_at:saved.expires_at}};
+  try{localStorage.removeItem(clientLinkStorageKey(card.dataset.projectId));}catch{}
   const data=await api({action:'create_link',project_id:card.dataset.projectId,role:'client',label:'Клиент',can_comment:true,can_upload:false,can_approve:true,expires_in_hours:168});
   return {projectId:card.dataset.projectId,data};
 }
