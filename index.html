@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261208-15" />
+  <link rel="stylesheet" href="./styles.css?v=20261208-16" />
 </head>
 <body>
   <main class="app-shell">
@@ -138,11 +138,10 @@
                 <button class="secondary" id="recordVoiceBtn" type="button">Записать голос</button>
                 <span id="voiceRecordState">Голосовое сообщение не записано</span>
                 <audio id="voicePreview" controls hidden></audio>
-                <button class="secondary" id="drawOnVideoBtn" type="button">Рисовать на кадре</button>
-                <button class="secondary" id="clearDrawingBtn" type="button">Очистить рисунок</button>
+
               </div>
-              <div id="annotationComposer" class="annotation-composer" hidden></div>
-              <p class="hint">Можно добавить голос и рисунок поверх кадра.</p>
+              <div id="autoFramePreview" class="auto-frame-preview" hidden></div>
+              <p class="hint">Скриншот текущего кадра автоматически прикрепится к каждой правке.</p>
               <button class="primary" type="submit">Отправить правку</button>
             </form>
             <p class="form-message" id="guestMessage" role="status"></p>
@@ -153,6 +152,6 @@
     </section>
   </main>
   <script src="./config.js"></script>
-  <script type="module" src="./app.js?v=20261208-15"></script>
+  <script type="module" src="./app.js?v=20261208-16"></script>
 </body>
 </html>
