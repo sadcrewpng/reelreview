@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261208-9" />
+  <link rel="stylesheet" href="./styles.css?v=20261208-10" />
 </head>
 <body>
   <main class="app-shell">
@@ -117,8 +117,8 @@
             <button class="primary" id="approveBtn" hidden>✓ Принять версию</button>
           </div></div>
         </div>
-        <div class="guest-workspace">
-          <div class="main-column">
+        <div class="guest-workspace guest-review-layout">
+          <div class="main-column guest-video-column">
             <div class="video-card">
               <div class="video-stage" id="guestVideoStage">
                 <div class="fake-video"><div class="video-caption">TIMECODES<br><small>В этой версии проекта пока нет видео</small></div></div>
@@ -128,18 +128,28 @@
             <div class="timeline-notes">
               <div class="section-head"><div><h2>Комментарии по таймкодам</h2><p>Нажмите на комментарий, чтобы перейти к нужному моменту видео.</p></div><span class="note-count" id="noteCount"></span></div>
               <div class="notes-list" id="guestComments"></div>
-              <form class="comment-form" id="commentForm" hidden>
-                <label for="commentTime">Таймкод, секунды</label><input id="commentTime" type="number" min="0" step="0.1" value="0" />
-                <label for="commentAuthor">Ваше имя</label><input id="commentAuthor" maxlength="80" placeholder="Например, Анна" />
-                <label for="commentBody">Комментарий</label><textarea id="commentBody" maxlength="2000" placeholder="Что нужно изменить в ролике?"></textarea>
-                <div class="client-feedback-tools"><button class="secondary" id="recordVoiceBtn" type="button">Записать голос</button><span id="voiceRecordState">Голосовое сообщение не записано</span><audio id="voicePreview" controls hidden></audio><button class="secondary" id="drawOnVideoBtn" type="button">Рисовать на видео</button><button class="secondary" id="clearDrawingBtn" type="button">Очистить рисунок</button></div>
-                <div id="annotationComposer" class="annotation-composer" hidden></div><p class="hint">Нажмите «Рисовать на кадре», чтобы прикрепить снимок текущего момента. Добавьте пояснение и отправьте правку.</p>
-                <button class="primary" type="submit">Отправить правку</button>
-              </form>
             </div>
+          </div>
+          <aside class="guest-sidebar guest-comment-sidebar">
+            <div class="guest-comment-sidebar-head"><span class="eyebrow">ОБРАТНАЯ СВЯЗЬ</span><h2>Новый комментарий</h2><p>Оставьте замечание к текущему моменту видео.</p></div>
+            <form class="comment-form" id="commentForm" hidden>
+              <label for="commentTime">Таймкод</label><input id="commentTime" type="number" min="0" step="0.1" value="0" />
+              <label for="commentAuthor">Ваше имя</label><input id="commentAuthor" maxlength="80" placeholder="Например, Анна" />
+              <label for="commentBody">Что нужно изменить?</label><textarea id="commentBody" maxlength="2000" placeholder="Опишите замечание к этому моменту видео"></textarea>
+              <div class="client-feedback-tools">
+                <button class="secondary" id="recordVoiceBtn" type="button">Записать голос</button>
+                <span id="voiceRecordState">Голосовое сообщение не записано</span>
+                <audio id="voicePreview" controls hidden></audio>
+                <button class="secondary" id="drawOnVideoBtn" type="button">Рисовать на кадре</button>
+                <button class="secondary" id="clearDrawingBtn" type="button">Очистить рисунок</button>
+              </div>
+              <div id="annotationComposer" class="annotation-composer" hidden></div>
+              <p class="hint">Можно добавить голос и рисунок поверх кадра.</p>
+              <button class="primary" type="submit">Отправить правку</button>
+            </form>
             <p class="form-message" id="guestMessage" role="status"></p>
             <p class="hint" id="guestAccessHint" hidden></p>
-          </div>
+          </aside>
         </div>
       
     </section>
