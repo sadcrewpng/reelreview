@@ -414,8 +414,6 @@ $('#projectList').addEventListener('click',async e=>{
   if(archive||restore){const card=(archive||restore).closest('.project-card');const button=archive||restore;button.disabled=true;try{const {error}=await db.from('projects').update({archived_at:archive?new Date().toISOString():null}).eq('id',card.dataset.projectId);if(error)throw error;msg('#projectMessage',archive?'Проект перемещён в архив.':'Проект восстановлен.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);button.disabled=false;}return;}
   const toggle=e.target.closest('[data-owner-toggle]');
   if(toggle){const panel=toggle.closest('.project-card').querySelector('.owner-upload');panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'Загрузить версию':'Скрыть загрузку';return;}
-  const saveStatus=e.target.closest('[data-save-comment-status]');
-  if(saveStatus){const card=saveStatus.closest('.project-card'),select=card?.querySelector('[data-comment-status="'+saveStatus.dataset.saveCommentStatus+'"]');if(!card||!select)return;saveStatus.disabled=true;try{await api({action:'update_comment_status',project_id:card.dataset.projectId,comment_id:saveStatus.dataset.saveCommentStatus,status:select.value});await refreshOwnerCard(card);msg('#projectMessage','Статус комментария обновлён.');}catch(error){msg('#projectMessage',error.message,true);saveStatus.disabled=false;}return;}
   const r=e.target.closest('[data-revoke-link]');
   if(r){r.disabled=true;try{await api({action:'revoke_link',link_id:r.dataset.revokeLink});msg('#projectMessage','Ссылка отозвана.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);r.disabled=false;}return;}
   const uploadButton=e.target.closest('[data-owner-upload]');
