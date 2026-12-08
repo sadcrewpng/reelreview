@@ -250,3 +250,9 @@ body:has(#guestView:not([hidden])) .timeline-notes{margin-top:10px!important;pad
 .annotation-composer-heading span{font-size:11px;color:#67849a}
 .annotation-composer-image{display:block;width:100%;max-width:480px;aspect-ratio:16/9;object-fit:contain;border-radius:8px;background:#0b1724}
 .annotation-composer .text-button{margin-top:8px;border:0;background:none;color:#a33b36;font-size:12px;cursor:pointer}
+
+/* Reliable client drawing overlay */
+.player-frame{position:relative;isolation:isolate}
+.player-frame .real-video{position:relative;z-index:1;display:block}
+.player-frame .client-drawing-canvas{position:absolute;z-index:20;display:block;max-width:none;margin:0;padding:0;border:0;background:transparent;pointer-events:none;touch-action:none}
+.player-frame .client-drawing-canvas.drawing-active{pointer-events:auto;cursor:crosshair;touch-action:none}
