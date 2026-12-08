@@ -178,7 +178,7 @@ async function refreshOwnerCard(card) {
   const versions=data.versions||[], comments=data.comments||[];
   const latest=versions[0];
   const versionHtml=latest? `<p class="owner-current-version">Текущая версия: <strong>v${latest.version_number}</strong> · ${new Date(latest.created_at).toLocaleString('ru-RU')}</p>`:'<p class="muted-copy">Видео ещё не загружено.</p>';
-  const commentsHtml=comments.length?comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p><small>${new Date(c.created_at).toLocaleString('ru-RU')}</small></div></div>`).join(''):'<p class="muted-copy">Пока нет правок от клиента.</p>';
+  const commentsHtml=comments.length?comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p>${c.audio_url?`<audio controls preload="none" src="${esc(c.audio_url)}"></audio>`:''}<small>${new Date(c.created_at).toLocaleString('ru-RU')}</small><div class="owner-comment-actions"><select data-comment-status="${c.id}"><option value="open" ${c.status==='open'?'selected':''}>Открыто</option><option value="in_progress" ${c.status==='in_progress'?'selected':''}>В работе</option><option value="done" ${c.status==='done'?'selected':''}>Выполнено</option></select><button type="button" class="secondary" data-save-comment-status="${c.id}">Сохранить статус</button></div></div></div>`).join(''):'<p class="muted-copy">Пока нет правок от клиента.</p>';
   box.innerHTML=versionHtml+commentsHtml;
 }
 async function uploadOwnerVersion(button) {
@@ -226,7 +226,7 @@ function renderComments(rows) {
   }).join('');
   const track=$('#videoTimeline');
   if(track) track.innerHTML='<div class="timeline-progress" id="timelineProgress"></div>'+markers;
-  box.innerHTML=rows?.length?rows.map((c,i)=>'<button class="note note-jump" type="button" data-seek="'+(Number(c.time_seconds)||0)+'" data-note-index="'+i+'"><span class="note-time">'+time(c.time_seconds)+'</span><span><span class="note-text">'+esc(c.body)+'</span><span class="note-author">'+esc(c.author_name||'Участник')+' · '+new Date(c.created_at).toLocaleString('ru-RU')+'</span></span><span class="comment-status">'+(c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто')+'</span></button>').join(''):'<p class="empty-note">Пока нет комментариев.</p>';
+  box.innerHTML=rows?.length?rows.map((c,i)=>'<div class="note note-client"><button class="note-jump" type="button" data-seek="'+(Number(c.time_seconds)||0)+'"><span class="note-time">'+time(c.time_seconds)+'</span><span class="note-text">'+esc(c.body)+'</span><span class="comment-status">'+(c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто')+'</span></button>'+(c.audio_url?'<audio class="comment-audio" controls preload="none" src="'+esc(c.audio_url)+'"></audio>':'')+(Array.isArray(c.annotation_data)&&c.annotation_data.length?'<div class="annotation-preview">Рисунок приложен к комментарию</div>':'')+'<span class="note-author">'+esc(c.author_name||'Участник')+' · '+new Date(c.created_at).toLocaleString('ru-RU')+'</span></div>').join(''):'<p class="empty-note">Пока нет комментариев.</p>';
 }
 function formatClock(value) {
   const n=Math.max(0,Number(value)||0),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=Math.floor(n%60);
@@ -379,6 +379,9 @@ $('#signupTab').addEventListener('click',()=>authTab('signup'));
 $('#authForm').addEventListener('submit',authSubmit);
 $('#createProjectForm').addEventListener('submit',async e=>{try{await createProject(e);}catch(x){msg('#projectMessage',x.message,true);}});
 $('#projectList').addEventListener('click',async e=>{
+  const saveStatus=e.target.closest('[data-save-comment-status]');
+  if(saveStatus){const card=saveStatus.closest('.project-card'),id=saveStatus.dataset.saveCommentStatus,status=card.querySelector('[data-comment-status="'+id+'"]').value;saveStatus.disabled=true;try{await api({action:'update_comment_status',project_id:card.dataset.projectId,comment_id:id,status});await refreshOwnerCard(card);}catch(error){msg('#projectMessage',error.message,true);}finally{saveStatus.disabled=false;}return;}
+
   const archive=e.target.closest('[data-archive-project]');
   const restore=e.target.closest('[data-restore-project]');
   if(archive||restore){const card=(archive||restore).closest('.project-card');const button=archive||restore;button.disabled=true;try{const {error}=await db.from('projects').update({archived_at:archive?new Date().toISOString():null}).eq('id',card.dataset.projectId);if(error)throw error;msg('#projectMessage',archive?'Проект перемещён в архив.':'Проект восстановлен.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);button.disabled=false;}return;}
