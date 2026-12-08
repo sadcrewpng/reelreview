@@ -52,7 +52,7 @@
       <section class="dashboard-view" id="dashboardView" hidden>
         <div class="welcome-banner">
           <div class="welcome-copy"><span class="eyebrow">ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>Привет, Тони! <span class="wave">✋</span></h1><p>Рабочие проекты, версии и обратная связь от клиентов в одном месте.</p></div>
-          <a class="banner-action" href="#createProjectForm" id="newProjectShortcut"><span>＋</span> Новый проект</a>
+          <button class="banner-action" type="button" id="newProjectShortcut"><span>＋</span> Новый проект</button>
         </div>
         <div class="dashboard-heading" id="projects">
           <div><h2>Проекты</h2><p class="muted-copy">Следите за согласованием и управляйте версиями видео.</p></div>
@@ -67,13 +67,20 @@
           </div>
           <label class="search-box"><span>⌕</span><input id="projectSearch" type="search" placeholder="Поиск по проектам..." /></label>
         </div>
-        <form class="create-project" id="createProjectForm">
-          <div class="create-intro"><span class="create-plus">＋</span><span><strong>Новый проект</strong><small>Добавьте название и клиента</small></span></div>
-          <div><label for="projectName">Название проекта</label><input id="projectName" required maxlength="100" placeholder="Например, Reels для бренда" /></div>
-          <div><label for="clientName">Клиент</label><input id="clientName" maxlength="100" placeholder="Имя или @username" /></div>
-          <button class="primary" type="submit">Создать проект <span>↗</span></button>
-        </form>
         <p class="form-message" id="projectMessage" role="status"></p>
+        <div class="modal-backdrop" id="newProjectModal" hidden>
+          <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="newProjectTitle">
+            <button class="modal-close" id="closeProjectModal" type="button" aria-label="Закрыть">×</button>
+            <span class="eyebrow">НОВАЯ РАБОТА</span>
+            <h2 id="newProjectTitle">Создать проект</h2>
+            <p class="muted-copy">Добавьте название и клиента. Видео и ссылку для согласования можно настроить после создания.</p>
+            <form class="modal-form" id="createProjectForm">
+              <label for="projectName">Название проекта<input id="projectName" required maxlength="100" placeholder="Например, Reels для бренда" /></label>
+              <label for="clientName">Клиент <span class="optional-label">Необязательно</span><input id="clientName" maxlength="100" placeholder="Имя или @username" /></label>
+              <div class="modal-actions"><button class="secondary" id="cancelProjectModal" type="button">Отмена</button><button class="primary" type="submit">Создать проект <span>↗</span></button></div>
+            </form>
+          </section>
+        </div>
         <div class="project-list" id="projectList"></div>
       </section>
 
