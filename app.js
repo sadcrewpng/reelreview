@@ -1,13 +1,145 @@
-const notes = [
-  {time:'00:12', text:'Убрать паузу, здесь ролик проседает по динамике.', author:'Антон · монтажёр', done:false},
-  {time:'00:24', text:'Добавить крупный субтитр: «Вот главная ошибка».', author:'Клиент · сегодня, 14:32', done:false},
-  {time:'00:30', text:'Музыка хорошо подходит, оставить как есть.', author:'Клиент · сегодня, 14:35', done:true}
-];
-const list = document.querySelector('#notesList');
-function render(){list.innerHTML=notes.map((n,i)=>`<article class="note"><div class="note-time">${n.time}</div><div><div class="note-text">${n.text}</div><div class="note-author">${n.author}</div></div><div class="note-actions"><button class="tiny ${n.done?'done':''}" data-done="${i}">${n.done?'✓ Готово':'В работу'}</button></div></article>`).join('')}
-render();
-list.addEventListener('click',e=>{const i=e.target.dataset.done;if(i===undefined)return;notes[i].done=!notes[i].done;render()});
-document.querySelector('#addNoteBtn').addEventListener('click',()=>{const time=prompt('Таймкод, например 00:18');if(!time)return;const text=prompt('Что нужно изменить?');if(!text)return;notes.unshift({time,text,author:'Новая правка · только что',done:false});render()});
-document.querySelector('#approveBtn').addEventListener('click',e=>{e.currentTarget.textContent='✓ Версия принята';e.currentTarget.style.background='#1e6b49'});
-document.querySelector('#shareBtn').addEventListener('click',()=>navigator.clipboard?.writeText(location.href).then(()=>alert('Ссылка скопирована')));
-document.querySelector('#timeline').addEventListener('click',e=>{const rect=e.currentTarget.getBoundingClientRect();const pct=(e.clientX-rect.left)/rect.width;document.querySelector('#progress').style.width=`${Math.round(pct*100)}%`});
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.0';
+
+const cfg = window.REELREVIEW_CONFIG;
+if (!cfg?.supabaseUrl || !cfg?.supabasePublishableKey) throw new Error('Не настроен Supabase. Проверьте config.js.');
+const db = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey);
+const $ = (s) => document.querySelector(s);
+const views = ['#authView', '#dashboardView', '#guestView'];
+const token = new URLSearchParams(location.search).get('share');
+let authMode = 'login';
+let review;
+const show = (v) => views.forEach((s) => $(s).hidden = s !== v);
+const msg = (s, t, err = false) => { const n = $(s); n.textContent = t || ''; n.classList.toggle('error', err); };
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const time = (v) => { v = Math.max(0, Number(v) || 0); return `${String(Math.floor(v/60)).padStart(2,'0')}:${String(Math.floor(v%60)).padStart(2,'0')}`; };
+
+async function api(body) {
+  const {data,error} = await db.functions.invoke('reelreview-api',{body});
+  if (error) { let m=error.message; try { m=(await error.context?.json())?.error || m; } catch {} throw new Error(m); }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+function authTab(mode) {
+  authMode=mode;
+  $('#loginTab').classList.toggle('active',mode==='login');
+  $('#signupTab').classList.toggle('active',mode==='signup');
+  $('#authSubmit').textContent=mode==='login'?'Войти':'Создать аккаунт';
+  $('#authPassword').autocomplete=mode==='login'?'current-password':'new-password';
+  msg('#authMessage','');
+}
+
+async function authSubmit(e) {
+  e.preventDefault();
+  const email=$('#authEmail').value.trim(), password=$('#authPassword').value;
+  $('#authSubmit').disabled=true; msg('#authMessage',authMode==='login'?'Выполняется вход…':'Создаём аккаунт…');
+  try {
+    if(authMode==='signup') {
+      const {data,error}=await db.auth.signUp({email,password}); if(error) throw error;
+      if(!data.session) { msg('#authMessage','Аккаунт создан. Подтвердите адрес по письму, затем войдите.'); return; }
+    } else { const {error}=await db.auth.signInWithPassword({email,password}); if(error) throw error; }
+    await dashboard();
+  } catch(e) { msg('#authMessage',e.message||'Ошибка авторизации',true); }
+  finally { $('#authSubmit').disabled=false; }
+}
+
+async function dashboard() {
+  const {data:{user},error}=await db.auth.getUser();
+  if(error||!user) { show('#authView'); $('#signOutBtn').hidden=true; return; }
+  $('#signOutBtn').hidden=false; $('#headerCaption').textContent=user.email||'Мои проекты'; show('#dashboardView'); await loadProjects();
+}
+
+async function loadProjects() {
+  const box=$('#projectList'); box.innerHTML='<p class="muted-copy">Загружаем проекты…</p>';
+  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at').order('created_at',{ascending:false});
+  if(error) { box.textContent=error.message; return; }
+  if(!projects?.length) { box.innerHTML='<div class="empty-state"><h2>Пока нет проектов</h2><p>Создайте первый проект, чтобы отправить ссылку на согласование.</p></div>'; return; }
+  const {data:links,error:linkError}=await db.from('share_links').select('id,project_id,role,label,expires_at,revoked_at,created_at').in('project_id',projects.map(p=>p.id)).order('created_at',{ascending:false});
+  if(linkError) { box.textContent=linkError.message; return; }
+  const byProject=new Map(); for(const l of links||[]) byProject.set(l.project_id,[...(byProject.get(l.project_id)||[]),l]);
+  box.innerHTML=projects.map(p=>{
+    const linksFor=byProject.get(p.id)||[];
+    const rows=linksFor.map(l=>{const expired=l.expires_at&&Date.parse(l.expires_at)<=Date.now(), disabled=!!l.revoked_at||!!expired, status=l.revoked_at?'Отозвана':expired?'Истекла':'Активна'; return `<div class="managed-link"><span>${l.role==='contractor'?'Исполнитель':'Заказчик'} · ${status}<small>До ${new Date(l.expires_at).toLocaleString('ru-RU')}</small></span>${disabled?'':`<button class="tiny" data-revoke-link="${esc(l.id)}" type="button">Отозвать</button>`}</div>`;}).join('');
+    return `<article class="project-card" data-project-id="${esc(p.id)}"><div class="project-card-heading"><div><h2>${esc(p.name)}</h2><p>${esc(p.client_name||'Клиент не указан')}</p></div><span class="status-pill">${p.status==='approved'?'Принято':p.status==='draft'?'Черновик':'На согласовании'}</span></div><div class="project-actions"><button class="secondary" data-create-link="client" type="button">Ссылка заказчику</button><button class="secondary" data-create-link="contractor" type="button">Ссылка исполнителю</button></div><div class="link-result" aria-live="polite"></div>${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}<p class="hint">Ссылки действуют 7 дней. Ссылка исполнителя позволяет загрузить новую версию.</p></article>`;
+  }).join('');
+}
+
+async function createProject(e) {
+  e.preventDefault(); const {data:{user},error:userError}=await db.auth.getUser(); if(userError||!user) throw new Error('Войдите в аккаунт повторно.');
+  const name=$('#projectName').value.trim(), client=$('#clientName').value.trim(); if(!name) return;
+  const {error}=await db.from('projects').insert({owner_id:user.id,name,client_name:client||null,status:'review'}); if(error) throw error;
+  $('#createProjectForm').reset(); msg('#projectMessage','Проект создан.'); await loadProjects();
+}
+
+function displayCreatedLink(card, d) {
+  const url=d.share_url||`${location.origin}/?share=${encodeURIComponent(d.token)}`;
+  const box=card.querySelector('.link-result');
+  box.innerHTML=`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="tiny" data-copy-link type="button">Копировать</button><span class="link-expiry">Действует до ${new Date(d.expires_at).toLocaleString('ru-RU')}</span>`;
+  box.querySelector('[data-copy-link]').addEventListener('click',async()=>{await navigator.clipboard.writeText(url);box.querySelector('[data-copy-link]').textContent='Скопировано';});
+}
+async function createLink(button) {
+  const card=button.closest('.project-card'), role=button.dataset.createLink;
+  const data=await api({action:'create_link',project_id:card.dataset.projectId,role,label:role==='client'?'Заказчик':'Исполнитель',can_comment:true,can_upload:role==='contractor',can_approve:role==='client',expires_in_hours:168});
+  return {projectId:card.dataset.projectId,data};
+}
+
+function renderComments(rows) {
+  const box=$('#guestComments');
+  box.innerHTML=rows?.length?rows.map(c=>`<article class="note"><div class="note-time">${time(c.time_seconds)}</div><div><div class="note-text">${esc(c.body)}</div><div class="note-author">${esc(c.author_name||'Участник')} · ${new Date(c.created_at).toLocaleString('ru-RU')}</div></div><span class="comment-status">${c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто'}</span></article>`).join(''):'<p class="empty-note">Пока нет комментариев. Оставьте первую правку.</p>';
+}
+
+async function loadGuest() {
+  show('#guestView'); $('#signOutBtn').hidden=true; $('#headerCaption').textContent='Приватный просмотр';
+  try {
+    review=await api({action:'get_review',token}); const {project,permissions,versions,comments}=review;
+    $('#guestProjectName').textContent=project.name; $('#guestClientName').textContent=project.client_name?`Клиент: ${project.client_name}`:'';
+    $('#guestProjectStatus').hidden=false; $('#guestProjectStatus').textContent=project.status==='approved'?'Принято':project.status==='draft'?'Черновик':'На согласовании';
+    $('#guestRole').textContent=permissions.role==='contractor'?'ДОСТУП ИСПОЛНИТЕЛЯ':'ДОСТУП ЗАКАЗЧИКА';
+    $('#commentForm').hidden=!permissions.can_comment; $('#uploadPanel').hidden=!permissions.can_upload; $('#approveBtn').hidden=!permissions.can_approve||project.status==='approved';
+    msg('#guestMessage',''); $('#guestAccessHint').textContent='Ссылка имеет ограниченные права и срок действия. Владелец может её отозвать.'; renderComments(comments);
+    const latest=versions?.[0];
+    if(latest?.video_url) {
+      $('#guestVideoStage').innerHTML=`<video class="real-video" controls playsinline preload="metadata" src="${esc(latest.video_url)}"></video>`;
+      $('#guestVersionLabel').textContent=`Версия ${latest.version_number}`; $('#guestVersionDate').textContent=new Date(latest.created_at).toLocaleString('ru-RU');
+      const video=$('#guestVideoStage video'); video.addEventListener('timeupdate',()=>$('#commentTime').value=video.currentTime.toFixed(1));
+    } else { $('#guestVideoStage').innerHTML='<div class="fake-video"><div class="video-caption">REELREVIEW<br><small>В этой версии проекта пока нет видео</small></div></div>'; $('#guestVersionLabel').textContent='Нет загруженных версий'; $('#guestVersionDate').textContent=''; }
+  } catch(e) { $('#guestProjectName').textContent='Ссылка недействительна'; $('#guestClientName').textContent=e.message||'Ссылка истекла или была отозвана.'; $('#guestProjectStatus').hidden=true; $('#commentForm').hidden=true; $('#uploadPanel').hidden=true; $('#approveBtn').hidden=true; $('#guestAccessHint').textContent='Попросите владельца отправить новую ссылку.'; msg('#guestMessage',e.message||'Не удалось открыть проект',true); }
+}
+
+async function addComment(e) {
+  e.preventDefault(); const body=$('#commentBody').value.trim(); if(!body) return;
+  await api({action:'add_comment',token,body,time_seconds:Number($('#commentTime').value||0),author_name:$('#commentAuthor').value.trim()||undefined,video_version_id:review?.versions?.[0]?.id||null});
+  $('#commentBody').value=''; msg('#guestMessage','Комментарий сохранён.'); await loadGuest();
+}
+async function approve() { await api({action:'approve',token}); msg('#guestMessage','Текущая версия принята.'); await loadGuest(); }
+function duration(file) { return new Promise((resolve,reject)=>{const u=URL.createObjectURL(file),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{URL.revokeObjectURL(u);resolve(Number.isFinite(v.duration)?v.duration:null);};v.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('Не удалось прочитать длительность видео'));};v.src=u;}); }
+async function upload() {
+  const f=$('#videoFile').files?.[0]; if(!f) throw new Error('Выберите видеофайл.');
+  if(f.size>50*1024*1024) throw new Error('Файл превышает лимит 50 МиБ.');
+  if(!['video/mp4','video/quicktime','video/webm','video/x-matroska'].includes(f.type)) throw new Error('Поддерживаются MP4, MOV, WebM и MKV.');
+  const b=$('#uploadBtn'); b.disabled=true;
+  try {
+    b.textContent='Подготавливаем загрузку…'; const signed=await api({action:'create_upload_url',token,file_name:f.name,content_type:f.type,size_bytes:f.size});
+    b.textContent='Загружаем видео…'; const {error}=await db.storage.from('reelreview-videos').uploadToSignedUrl(signed.path,signed.upload_token,f,{contentType:f.type,upsert:false}); if(error) throw error;
+    let seconds=null; try { seconds=await duration(f); } catch {}
+    await api({action:'register_version',token,path:signed.path,duration_seconds:seconds}); $('#videoFile').value=''; msg('#guestMessage','Новая версия загружена.'); await loadGuest();
+  } finally { b.disabled=false; b.textContent='Загрузить версию'; }
+}
+
+$('#loginTab').addEventListener('click',()=>authTab('login'));
+$('#signupTab').addEventListener('click',()=>authTab('signup'));
+$('#authForm').addEventListener('submit',authSubmit);
+$('#createProjectForm').addEventListener('submit',async e=>{try{await createProject(e);}catch(x){msg('#projectMessage',x.message,true);}});
+$('#projectList').addEventListener('click',async e=>{
+  const r=e.target.closest('[data-revoke-link]');
+  if(r){r.disabled=true;try{await api({action:'revoke_link',link_id:r.dataset.revokeLink});msg('#projectMessage','Ссылка отозвана.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);r.disabled=false;}return;}
+  const b=e.target.closest('[data-create-link]'); if(!b)return; b.disabled=true;
+  try{const created=await createLink(b);await loadProjects();const card=[...document.querySelectorAll('.project-card')].find(x=>x.dataset.projectId===created.projectId);if(card)displayCreatedLink(card,created.data);}catch(x){msg('#projectMessage',x.message,true);}finally{b.disabled=false;}
+});
+$('#commentForm').addEventListener('submit',async e=>{try{await addComment(e);}catch(x){msg('#guestMessage',x.message,true);}});
+$('#approveBtn').addEventListener('click',async()=>{const b=$('#approveBtn');b.disabled=true;try{await approve();}catch(x){msg('#guestMessage',x.message,true);}finally{b.disabled=false;}});
+$('#uploadBtn').addEventListener('click',async()=>{try{await upload();}catch(x){msg('#guestMessage',x.message,true);}});
+$('#signOutBtn').addEventListener('click',async()=>{await db.auth.signOut();await dashboard();});
+
+if(token) await loadGuest();
+else { const {data:{session}}=await db.auth.getSession(); if(session) await dashboard(); else show('#authView'); }
