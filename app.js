@@ -68,9 +68,13 @@ function applyAccountProfile(user) {
 }
 function showDashboardSection(section) {
   const projects=section!=='settings';
-  ['.welcome-banner','.dashboard-heading','.project-toolbar','#projectMessage','#newProjectModal','#projectList'].forEach(sel=>{
+  ['.welcome-banner','.dashboard-heading','.project-toolbar','#projectMessage','#projectList'].forEach(sel=>{
     const node=$(sel); if(node)node.hidden=!projects;
   });
+  // The project creation modal is controlled only by its explicit New Project button.
+  // Navigation must never change its visibility.
+  const projectModal=$('#newProjectModal');
+  if(projectModal && !document.body.classList.contains('modal-open')) projectModal.hidden=true;
   $('#settingsView').hidden=projects;
   $('#settingsView').style.display=projects?'none':'block';
   if(!projects) $('#settingsView').scrollIntoView({behavior:'smooth',block:'start'});
