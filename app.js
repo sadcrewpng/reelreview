@@ -29,6 +29,112 @@ async function api(body) {
   return data;
 }
 
+let ownerRealtimeChannel = null;
+let ownerUnreadRefreshTimer = null;
+let ownerUnreadRefreshRunning = false;
+let ownerNoticeToastTimer = null;
+
+function showOwnerNoticeToast(message) {
+  let toast = document.querySelector('#ownerNoticeToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'ownerNoticeToast';
+    toast.className = 'owner-notice-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.hidden = false;
+  toast.classList.add('is-visible');
+  clearTimeout(ownerNoticeToastTimer);
+  ownerNoticeToastTimer = setTimeout(() => {
+    toast.classList.remove('is-visible');
+    setTimeout(() => { toast.hidden = true; }, 220);
+  }, 4200);
+}
+
+async function refreshOwnerUnreadNotices(notifyProjectId = null) {
+  if (ownerUnreadRefreshRunning) return;
+  ownerUnreadRefreshRunning = true;
+  try {
+    const { data, error } = await db.rpc('get_owner_project_unread_counts');
+    if (error) throw error;
+    const counts = new Map((data || []).map(row => [row.project_id, Number(row.unread_count) || 0]));
+    document.querySelectorAll('.project-card[data-project-id]').forEach(card => {
+      const count = counts.get(card.dataset.projectId) || 0;
+      const badge = card.querySelector('[data-unread-badge]');
+      const label = card.querySelector('[data-read-label]');
+      if (badge) {
+        badge.textContent = count === 1 ? '1 новая правка' : count + ' новых правок';
+        badge.hidden = count === 0;
+        badge.setAttribute('aria-label', count ? count + ' непрочитанных правок' : 'Нет непрочитанных правок');
+      }
+      if (label) {
+        label.textContent = count ? '' : 'Нет новых правок';
+        label.hidden = count > 0;
+      }
+      card.classList.toggle('has-unread-feedback', count > 0);
+    });
+    if (notifyProjectId) {
+      const card = document.querySelector('.project-card[data-project-id="' + CSS.escape(notifyProjectId) + '"]');
+      if (card) {
+        const title = card.querySelector('.project-card-heading h2')?.textContent?.trim() || 'Проект';
+        showOwnerNoticeToast('Новая правка в проекте «' + title + '»');
+      } else {
+        showOwnerNoticeToast('Поступила новая правка от клиента');
+      }
+    }
+  } catch (error) {
+    console.warn('Не удалось обновить уведомления о правках:', error);
+  } finally {
+    ownerUnreadRefreshRunning = false;
+  }
+}
+
+async function startOwnerNotifications() {
+  if (ownerRealtimeChannel) {
+    await db.removeChannel(ownerRealtimeChannel);
+    ownerRealtimeChannel = null;
+  }
+  if (ownerUnreadRefreshTimer) {
+    clearInterval(ownerUnreadRefreshTimer);
+    ownerUnreadRefreshTimer = null;
+  }
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return;
+  ownerRealtimeChannel = db
+    .channel('timecodes-owner-comments-' + user.id)
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'comments'
+    }, payload => {
+      refreshOwnerUnreadNotices(payload.new?.project_id || null);
+    })
+    .subscribe((status, error) => {
+      if (status === 'SUBSCRIBED') {
+        console.info('Timecodes: live comment notifications connected');
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        console.warn('Timecodes Realtime connection issue:', status, error || '');
+      }
+    });
+  ownerUnreadRefreshTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') refreshOwnerUnreadNotices();
+  }, 45000);
+}
+
+async function stopOwnerNotifications() {
+  if (ownerRealtimeChannel) {
+    await db.removeChannel(ownerRealtimeChannel);
+    ownerRealtimeChannel = null;
+  }
+  if (ownerUnreadRefreshTimer) {
+    clearInterval(ownerUnreadRefreshTimer);
+    ownerUnreadRefreshTimer = null;
+  }
+}
+
 function authTab(mode) {
   authMode=mode;
   $('#loginTab').classList.toggle('active',mode==='login');
@@ -131,7 +237,7 @@ async function dashboard() {
   const {data:{user},error}=await db.auth.getUser();
   if(error||!user) { show('#authView'); $('#signOutBtn').hidden=true; return; }
   applyAccountProfile(user);
-  $('#signOutBtn').hidden=false; $('#headerCaption').textContent='Мои проекты'; show('#dashboardView'); showDashboardSection('projects'); await loadProjects();
+  $('#signOutBtn').hidden=false; $('#headerCaption').textContent='Мои проекты'; show('#dashboardView'); showDashboardSection('projects'); await loadProjects(); await startOwnerNotifications();
 }
 
 async function loadProjects() {
@@ -421,7 +527,7 @@ async function upload() {
 
 $('#profileSettingsForm').addEventListener('submit',saveProfile);
 $('#passwordSettingsForm').addEventListener('submit',savePassword);
-$('#settingsSignOut').addEventListener('click',async()=>{await db.auth.signOut();await dashboard();});
+$('#settingsSignOut').addEventListener('click',async()=>{await stopOwnerNotifications();await db.auth.signOut();await dashboard();});
 document.addEventListener('click',async e=>{
   const item=e.target.closest('[data-nav]');
   if(!item)return;
@@ -445,7 +551,7 @@ $('#projectList').addEventListener('click',async e=>{
     const card=feedbackToggle.closest('.project-card'),panel=card.querySelector('.owner-review');
     const opening=panel.hidden;panel.hidden=!opening;
     feedbackToggle.textContent=opening?'Скрыть правки':'Открыть правки';
-    if(opening){feedbackToggle.disabled=true;try{await refreshOwnerCard(card);const badge=card.querySelector('[data-unread-badge]'),label=card.querySelector('[data-read-label]');badge.hidden=true;badge.textContent='0 новых';label.hidden=false;}catch(error){msg('#projectMessage',error.message,true);}finally{feedbackToggle.disabled=false;}}
+    if(opening){feedbackToggle.disabled=true;try{await refreshOwnerCard(card);await refreshOwnerUnreadNotices();}catch(error){msg('#projectMessage',error.message,true);}finally{feedbackToggle.disabled=false;}}
     return;
   }
   const more=e.target.closest('[data-owner-load-more]');
@@ -493,7 +599,7 @@ function filterProjects(){
   const visible=[...document.querySelectorAll('.project-card')].filter(card=>!card.hidden).length;
   const counter=$('#projectCount'); if(counter) counter.textContent=`${visible} ${visible===1?'проект':visible>=2&&visible<=4?'проекта':'проектов'}`;
 }
-$('#signOutBtn').addEventListener('click',async()=>{await db.auth.signOut();await dashboard();});
+$('#signOutBtn').addEventListener('click',async()=>{await stopOwnerNotifications();await db.auth.signOut();await dashboard();});
 
 if(token) {
   await loadGuest();
