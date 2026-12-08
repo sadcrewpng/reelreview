@@ -225,6 +225,57 @@ Deno.serve(async (req: Request) => {
       return json({ revoked: true });
     }
 
+
+    if (body.action === "owner_review" || body.action === "create_owner_upload_url" || body.action === "register_owner_version") {
+      const user = await requireUser(req);
+      const projectId = String(body.project_id ?? "");
+      await ownerProject(admin, projectId, user.id);
+
+      if (body.action === "owner_review") {
+        const [{ data: versions, error: versionsError }, { data: comments, error: commentsError }] = await Promise.all([
+          admin.from("video_versions").select("id, version_number, duration_seconds, created_at").eq("project_id", projectId).order("version_number", { ascending: false }),
+          admin.from("comments").select("id, video_version_id, time_seconds, body, author_name, status, created_at").eq("project_id", projectId).order("created_at", { ascending: false }),
+        ]);
+        if (versionsError || commentsError) throw new ApiError("Не удалось загрузить данные проекта", 500);
+        return json({ versions: versions ?? [], comments: comments ?? [] });
+      }
+
+      if (body.action === "create_owner_upload_url") {
+        const fileName = typeof body.file_name === "string" ? body.file_name : "";
+        const contentType = typeof body.content_type === "string" ? body.content_type : "";
+        const sizeBytes = Number(body.size_bytes);
+        if (!fileName || fileName.length > 180 || !Number.isFinite(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_FILE_SIZE) {
+          throw new ApiError("Файл должен быть не более 50 МиБ");
+        }
+        if (!ALLOWED_TYPES.has(contentType)) throw new ApiError("Формат видео не поддерживается");
+        const safeName = fileName.normalize("NFKC").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-100);
+        const path = `${projectId}/${crypto.randomUUID()}-${safeName}`;
+        const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+        if (error || !data) throw new ApiError("Не удалось подготовить загрузку", 500);
+        return json({ path, upload_token: data.token });
+      }
+
+      if (body.action === "register_owner_version") {
+        const path = String(body.path ?? "");
+        if (!path.startsWith(`${projectId}/`) || path.length > 240) throw new ApiError("Некорректный путь файла");
+        const fileName = path.split("/").at(-1) ?? "";
+        const { data: files, error: listError } = await admin.storage.from(BUCKET).list(projectId, { search: fileName, limit: 100 });
+        if (listError || !files?.some((file) => file.name === fileName)) throw new ApiError("Загруженный файл не найден", 404);
+        const { data: previous, error: previousError } = await admin.from("video_versions").select("version_number").eq("project_id", projectId).order("version_number", { ascending: false }).limit(1);
+        if (previousError) throw new ApiError("Не удалось определить номер версии", 500);
+        const duration = Number(body.duration_seconds);
+        const { data, error } = await admin.from("video_versions").insert({
+          project_id: projectId,
+          storage_path: path,
+          version_number: (previous?.[0]?.version_number ?? 0) + 1,
+          duration_seconds: Number.isFinite(duration) && duration > 0 ? duration : null,
+        }).select("id, version_number, duration_seconds, created_at").single();
+        if (error || !data) throw new ApiError("Не удалось зарегистрировать версию", 500);
+        await admin.from("projects").update({ status: "review" }).eq("id", projectId);
+        return json({ version: data });
+      }
+    }
+
     const token = String(body.token ?? "");
     const link = await getActiveLink(admin, token);
 
