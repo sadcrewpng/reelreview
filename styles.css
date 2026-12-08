@@ -170,3 +170,22 @@ body.client-review-mode .guest-view .note{padding:10px 12px}
  body.client-review-mode #playerElapsed,body.client-review-mode #playerDuration{min-width:32px;font-size:10px}
  body.client-review-mode .guest-view .timeline-notes{margin-top:9px;padding:11px}
 }
+
+/* Hard override: client link mode is derived from the actually visible view */
+body:has(#guestView:not([hidden])){overflow-x:hidden;background:#f7fbff}
+body:has(#guestView:not([hidden])) .app-shell{display:block!important;max-width:1440px!important;min-height:100vh}
+body:has(#guestView:not([hidden])) .app-sidebar{display:none!important;visibility:hidden!important;width:0!important}
+body:has(#guestView:not([hidden])) .app-main{display:block!important;width:100%!important;max-width:1440px!important;margin:0 auto!important;padding:10px 22px 24px!important}
+body:has(#guestView:not([hidden])) .topbar{display:none!important}
+body:has(#guestView:not([hidden])) #guestView{display:block!important;width:100%!important;max-width:100%!important}
+body:has(#guestView:not([hidden])) .guest-workspace,
+body:has(#guestView:not([hidden])) .guest-workspace .main-column{display:block!important;width:100%!important;max-width:100%!important}
+body:has(#guestView:not([hidden])) #guestVideoStage{width:100%!important}
+body:has(#guestView:not([hidden])) .player-frame{width:100%!important;max-height:calc(100vh - 210px)!important}
+body:has(#guestView:not([hidden])) video.real-video{display:block!important;width:100%!important;height:min(48vh,500px)!important;max-height:min(48vh,500px)!important;min-height:0!important;aspect-ratio:auto!important;object-fit:contain!important}
+body:has(#guestView:not([hidden])) .guest-heading{margin:6px 0 12px!important;min-height:0!important}
+body:has(#guestView:not([hidden])) .timeline-notes{margin-top:10px!important;padding:13px 18px!important}
+@media(max-width:700px){
+ body:has(#guestView:not([hidden])) .app-main{padding:7px 10px 18px!important}
+ body:has(#guestView:not([hidden])) video.real-video{height:min(42vh,360px)!important;max-height:min(42vh,360px)!important}
+}
