@@ -70,7 +70,6 @@ async function loadProjects() {
       <span class="status-pill ${stateClass}">${stateLabel}</span>
       <div class="owner-review"><h3>Последние правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>
       <div class="project-actions"><button class="primary" data-create-link="client" type="button">↗ Ссылка клиенту</button><button class="secondary" data-owner-toggle type="button">Загрузить версию</button></div>
-      <button class="project-menu" type="button" aria-label="Дополнительные действия" title="Дополнительные действия">⋮</button>
       <div class="link-result" aria-live="polite"></div>
       <div class="owner-upload" hidden><h3>Новая версия видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить видео</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div>
       ${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}
