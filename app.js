@@ -281,9 +281,46 @@ async function createProject(e) {
 }
 
 
+
+let activeOwnerFeedbackCard=null;
+function openOwnerFeedbackModal(card,panel){
+  closeOwnerFeedbackModal(false);
+  const modal=document.createElement('div');
+  modal.className='owner-feedback-backdrop';
+  modal.id='ownerFeedbackModal';
+  modal.innerHTML='<section class="owner-feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="ownerFeedbackTitle"><header class="owner-feedback-header"><div><h2 id="ownerFeedbackTitle">Правки клиента</h2><p class="owner-feedback-project"></p></div><button type="button" class="owner-feedback-close" aria-label="Закрыть окно">×</button></header><div class="owner-feedback-scroll"></div></section>';
+  modal.querySelector('.owner-feedback-project').textContent=card.querySelector('.project-card-heading h2')?.textContent?.trim()||'Проект';
+  modal.querySelector('.owner-feedback-scroll').appendChild(panel);
+  panel.hidden=false;
+  document.body.appendChild(modal);
+  document.body.classList.add('owner-feedback-open');
+  activeOwnerFeedbackCard=card;
+  modal.querySelector('.owner-feedback-close').addEventListener('click',()=>closeOwnerFeedbackModal());
+  modal.addEventListener('click',event=>{if(event.target===modal)closeOwnerFeedbackModal();});
+  document.addEventListener('keydown',ownerFeedbackEscape);
+  modal.querySelector('.owner-feedback-close').focus();
+  return true;
+}
+function ownerFeedbackEscape(event){if(event.key==='Escape')closeOwnerFeedbackModal();}
+function closeOwnerFeedbackModal(restore=true){
+  const modal=document.querySelector('#ownerFeedbackModal');
+  if(!modal)return;
+  const panel=modal.querySelector('.owner-review');
+  if(restore&&activeOwnerFeedbackCard&&panel){
+    activeOwnerFeedbackCard.appendChild(panel);
+    panel.hidden=true;
+  }
+  modal.remove();
+  document.body.classList.remove('owner-feedback-open');
+  document.removeEventListener('keydown',ownerFeedbackEscape);
+  activeOwnerFeedbackCard=null;
+}
+function findOwnerFeedbackCard(element){
+  return element.closest('.project-card')||document.querySelector('.project-card[data-project-id="'+CSS.escape(document.querySelector('#ownerFeedbackModal .owner-review')?.closest('.project-card')?.dataset.projectId||'')+'"]')||activeOwnerFeedbackCard;
+}
 async function refreshOwnerCard(card, offset=0, append=false) {
   const data=await api({action:'owner_review',project_id:card.dataset.projectId,offset});
-  const box=card.querySelector('.owner-review-content');
+  const box=card.querySelector('.owner-review-content')||document.querySelector('#ownerFeedbackModal .owner-review-content');
   const versions=data.versions||[], comments=data.comments||[];
   const latest=versions[0];
   const versionHtml=latest? `<p class="owner-current-version">Текущая версия: <strong>v${latest.version_number}</strong> · ${new Date(latest.created_at).toLocaleString('ru-RU')}</p>`:'<p class="muted-copy">Видео ещё не загружено.</p>';
@@ -548,7 +585,7 @@ $('#createProjectForm').addEventListener('submit',async e=>{try{await createProj
 $('#projectList').addEventListener('change',async e=>{
   const checkbox=e.target.closest('[data-comment-done]');
   if(!checkbox)return;
-  const card=checkbox.closest('.project-card');
+  const card=checkbox.closest('.project-card')||activeOwnerFeedbackCard;
   const label=checkbox.closest('.owner-done-toggle');
   const commentId=checkbox.dataset.commentDone;
   const previous=checkbox.checked;
@@ -571,13 +608,16 @@ $('#projectList').addEventListener('click',async e=>{
   const feedbackToggle=e.target.closest('[data-owner-feedback-toggle]');
   if(feedbackToggle){
     const card=feedbackToggle.closest('.project-card'),panel=card.querySelector('.owner-review');
-    const opening=panel.hidden;panel.hidden=!opening;
-    feedbackToggle.textContent=opening?'Скрыть правки':'Открыть правки';
-    if(opening){feedbackToggle.disabled=true;try{await refreshOwnerCard(card);await refreshOwnerUnreadNotices();}catch(error){msg('#projectMessage',error.message,true);}finally{feedbackToggle.disabled=false;}}
+    if(!panel.dataset.originalParent)panel.dataset.originalParent='project-card';
+    if(!openOwnerFeedbackModal(card,panel))return;
+    feedbackToggle.disabled=true;
+    try{await refreshOwnerCard(card);await refreshOwnerUnreadNotices();}
+    catch(error){msg('#projectMessage',error.message,true);}
+    finally{feedbackToggle.disabled=false;}
     return;
   }
   const more=e.target.closest('[data-owner-load-more]');
-  if(more){const card=more.closest('.project-card'),offset=Number(more.dataset.offset)||0;more.disabled=true;more.textContent='Загружаем…';try{await refreshOwnerCard(card,offset,true);}catch(error){more.disabled=false;more.textContent='Повторить загрузку';msg('#projectMessage',error.message,true);}return;}
+  if(more){const card=more.closest('.project-card')||activeOwnerFeedbackCard,offset=Number(more.dataset.offset)||0;more.disabled=true;more.textContent='Загружаем…';try{await refreshOwnerCard(card,offset,true);}catch(error){more.disabled=false;more.textContent='Повторить загрузку';msg('#projectMessage',error.message,true);}return;}
   const archive=e.target.closest('[data-archive-project]');
   const restore=e.target.closest('[data-restore-project]');
   if(archive||restore){const card=(archive||restore).closest('.project-card');const button=archive||restore;button.disabled=true;try{const {error}=await db.from('projects').update({archived_at:archive?new Date().toISOString():null}).eq('id',card.dataset.projectId);if(error)throw error;msg('#projectMessage',archive?'Проект перемещён в архив.':'Проект восстановлен.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);button.disabled=false;}return;}
