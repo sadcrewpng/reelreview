@@ -256,3 +256,50 @@ body:has(#guestView:not([hidden])) .timeline-notes{margin-top:10px!important;pad
 .player-frame .real-video{position:relative;z-index:1;display:block}
 .player-frame .client-drawing-canvas{position:absolute;z-index:20;display:block;max-width:none;margin:0;padding:0;border:0;background:transparent;pointer-events:none;touch-action:none}
 .player-frame .client-drawing-canvas.drawing-active{pointer-events:auto;cursor:crosshair;touch-action:none}
+
+/* Client review: fixed two-column workspace */
+body:has(#guestView:not([hidden])) .guest-workspace.guest-review-layout{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) minmax(320px,390px)!important;
+ align-items:start!important;
+ gap:20px!important;
+ width:100%!important;
+ max-width:100%!important;
+}
+body:has(#guestView:not([hidden])) .guest-video-column{min-width:0!important;width:100%!important}
+body:has(#guestView:not([hidden])) .guest-video-column .video-card{min-width:0!important}
+body:has(#guestView:not([hidden])) .guest-comment-sidebar{
+ display:block!important;position:sticky!important;top:14px!important;
+ width:100%!important;max-width:none!important;min-width:0!important;
+ max-height:calc(100vh - 28px)!important;overflow-y:auto!important;
+ padding:20px!important;border:1px solid #e2ebf3!important;border-radius:18px!important;
+ background:#fff!important;box-shadow:0 10px 30px #173b5b0b!important;
+}
+.guest-comment-sidebar-head{margin-bottom:18px}
+.guest-comment-sidebar-head h2{margin:5px 0 4px;font-size:19px;color:#17324c}
+.guest-comment-sidebar-head p{margin:0;color:#7b8da0;font-size:12px;line-height:1.5}
+.guest-comment-sidebar .comment-form{display:grid;grid-template-columns:1fr;gap:8px}
+.guest-comment-sidebar .comment-form label{margin-top:5px;font-size:11px}
+.guest-comment-sidebar .comment-form input,
+.guest-comment-sidebar .comment-form textarea{width:100%;min-width:0;box-sizing:border-box}
+.guest-comment-sidebar .comment-form textarea{min-height:112px;resize:vertical}
+.guest-comment-sidebar .client-feedback-tools{display:grid;grid-template-columns:1fr;align-items:start;gap:8px;margin:12px 0}
+.guest-comment-sidebar .client-feedback-tools button{width:100%;justify-content:center}
+.guest-comment-sidebar .client-feedback-tools #voiceRecordState{line-height:1.4}
+.guest-comment-sidebar .client-feedback-tools audio{width:100%;max-width:100%}
+.guest-comment-sidebar .comment-form>button[type=submit]{width:100%;margin-top:5px}
+.annotation-composer{margin:8px 0;padding:9px 10px;border:1px solid #dce8f2;border-radius:12px;background:#f7fbff}
+.annotation-composer-row{display:flex;align-items:center;gap:10px;min-width:0}
+.annotation-composer-image{display:block;flex:0 0 92px;width:92px;height:52px;max-width:92px;aspect-ratio:16/9;object-fit:cover;border-radius:7px;background:#0b1724}
+.annotation-composer-meta{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.annotation-composer-meta strong{font-size:11px;color:#23435f}
+.annotation-composer-meta span{font-size:10px;color:#7b8da0;line-height:1.3}
+.annotation-composer .text-button{flex:0 0 auto;margin:0;padding:5px 7px;border:0;background:transparent;color:#a33b36;font-size:10px;cursor:pointer}
+@media(max-width:900px){
+ body:has(#guestView:not([hidden])) .guest-workspace.guest-review-layout{grid-template-columns:minmax(0,1fr)!important}
+ body:has(#guestView:not([hidden])) .guest-comment-sidebar{position:relative!important;top:auto!important;max-height:none!important}
+}
+@media(max-width:600px){
+ body:has(#guestView:not([hidden])) .guest-workspace.guest-review-layout{gap:12px!important}
+ body:has(#guestView:not([hidden])) .guest-comment-sidebar{padding:14px!important}
+}
