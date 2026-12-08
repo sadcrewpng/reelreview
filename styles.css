@@ -213,3 +213,17 @@ body:has(#guestView:not([hidden])) .timeline-notes{margin-top:10px!important;pad
 .owner-comment-actions select{padding:7px 9px;border:1px solid #dce7ef;border-radius:8px;background:#fff;color:#24415a}
 .owner-comment audio{display:block;width:min(100%,280px);height:32px;margin:8px 0}
 .timeline-marker.is-active{background:#ff8a00;transform:translateX(-50%) scale(1.5);box-shadow:0 0 0 5px #ff8a0033}
+
+/* Readable timestamp comment cards */
+.guest-view .note-client{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;overflow:hidden}
+.guest-view .note-client .note-jump{display:grid;width:100%;min-width:0;grid-template-columns:54px minmax(0,1fr) auto;align-items:start;gap:10px;padding:2px 0;border:0;background:transparent;text-align:left;white-space:normal}
+.guest-view .note-client .note-time{grid-column:1;grid-row:1;color:#087ec9;font-size:12px;font-weight:800;white-space:nowrap}
+.guest-view .note-client .note-text{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.45;color:#314c68}
+.guest-view .note-client .comment-status{grid-column:3;grid-row:1;justify-self:end;white-space:nowrap;font-size:10px;color:#6c8298}
+.guest-view .note-client .note-author{grid-column:2/-1;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.guest-view .note-client .comment-audio,.guest-view .note-client .annotation-preview{grid-column:2/-1;max-width:100%}
+@media(max-width:520px){
+ .guest-view .note-client .note-jump{grid-template-columns:48px minmax(0,1fr)}
+ .guest-view .note-client .comment-status{grid-column:2;grid-row:2;justify-self:start}
+ .guest-view .note-client .note-author,.guest-view .note-client .comment-audio,.guest-view .note-client .annotation-preview{grid-column:2}
+}
