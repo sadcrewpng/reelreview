@@ -324,7 +324,7 @@ async function refreshOwnerCard(card, offset=0, append=false) {
   const versions=data.versions||[], comments=data.comments||[];
   const latest=versions[0];
   const versionHtml=latest? `<p class="owner-current-version">Текущая версия: <strong>v${latest.version_number}</strong> · ${new Date(latest.created_at).toLocaleString('ru-RU')}</p>`:'<p class="muted-copy">Видео ещё не загружено.</p>';
-  const commentsHtml=comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p>${c.audio_url?`<audio controls preload="none" src="${esc(c.audio_url)}"></audio>`:''}${Array.isArray(c.annotation_data)&&c.annotation_data.length?`<div class="owner-annotation">${annotationSvg(c.annotation_data)}</div>`:''}<small>${new Date(c.created_at).toLocaleString('ru-RU')}</small><label class="owner-done-toggle ${c.status==='done'?'is-done':''}"><input type="checkbox" data-comment-done="${c.id}" ${c.status==='done'?'checked':''}><span class="owner-done-check" aria-hidden="true"></span><span class="owner-done-label">${c.status==='done'?'Выполнено':'Отметить выполненным'}</span></label></div></div>`).join('');
+  const commentsHtml=comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p>${c.screenshot_url?`<a class="owner-comment-screenshot" href="${esc(c.screenshot_url)}" target="_blank" rel="noopener"><img src="${esc(c.screenshot_url)}" alt="Кадр видео в момент правки" loading="lazy"></a>`:''}${c.audio_url?`<audio controls preload="none" src="${esc(c.audio_url)}"></audio>`:''}${Array.isArray(c.annotation_data)&&c.annotation_data.length?`<div class="owner-annotation">${annotationSvg(c.annotation_data)}</div>`:''}<small>${new Date(c.created_at).toLocaleString('ru-RU')}</small><label class="owner-done-toggle ${c.status==='done'?'is-done':''}"><input type="checkbox" data-comment-done="${c.id}" ${c.status==='done'?'checked':''}><span class="owner-done-check" aria-hidden="true"></span><span class="owner-done-label">${c.status==='done'?'Выполнено':'Отметить выполненным'}</span></label></div></div>`).join('');
   const oldList=box.querySelector('.owner-comments-list');
   const listHtml=append&&oldList?oldList.innerHTML+commentsHtml:commentsHtml;
   const total=Number(data.comments_count)||0, loaded=Math.min(offset+comments.length,total);
@@ -401,7 +401,7 @@ function renderComments(rows) {
   }).join('');
   const track=$('#videoTimeline');
   if(track)track.innerHTML='<div class="timeline-progress" id="timelineProgress"></div>'+markers;
-  box.innerHTML=rows?.length?rows.map(c=>'<article class="note note-client"><div class="note-client-heading"><button class="note-time note-jump" type="button" data-seek="'+(Number(c.time_seconds)||0)+'">'+time(c.time_seconds)+'</button><span class="comment-status">'+(c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто')+'</span></div><p class="note-text">'+esc(c.body||'Без текстового описания')+'</p>'+(Array.isArray(c.annotation_data)&&c.annotation_data.length?'<div class="annotation-preview">'+annotationSvg(c.annotation_data)+'</div>':'')+(c.audio_url?'<audio class="comment-audio" controls preload="none" src="'+esc(c.audio_url)+'"></audio>':'')+'<span class="note-author">'+esc(c.author_name||'Участник')+' · '+new Date(c.created_at).toLocaleString('ru-RU')+'</span></article>').join(''):'<p class="empty-note">Пока нет комментариев.</p>';
+  box.innerHTML=rows?.length?rows.map(c=>'<article class="note note-client"><div class="note-client-heading"><button class="note-time note-jump" type="button" data-seek="'+(Number(c.time_seconds)||0)+'">'+time(c.time_seconds)+'</button><span class="comment-status">'+(c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто')+'</span></div><p class="note-text">'+esc(c.body||'Без текстового описания')+'</p>'+(c.screenshot_url?'<a class="comment-screenshot" href="'+esc(c.screenshot_url)+'" target="_blank" rel="noopener"><img src="'+esc(c.screenshot_url)+'" alt="Кадр видео в момент правки" loading="lazy"></a>':'')+(Array.isArray(c.annotation_data)&&c.annotation_data.length?'<div class="annotation-preview">'+annotationSvg(c.annotation_data)+'</div>':'')+(c.audio_url?'<audio class="comment-audio" controls preload="none" src="'+esc(c.audio_url)+'"></audio>':'')+'<span class="note-author">'+esc(c.author_name||'Участник')+' · '+new Date(c.created_at).toLocaleString('ru-RU')+'</span></article>').join(''):'<p class="empty-note">Пока нет комментариев.</p>';
 }
 function formatClock(value) {
   const n=Math.max(0,Number(value)||0),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=Math.floor(n%60);
@@ -470,7 +470,7 @@ async function loadGuest() {
       $('#guestVersionLabel').textContent='Нет загруженных версий'; $('#guestVersionDate').textContent='';
     }
     renderComments(comments);
-    initClientDrawing();
+    // Client feedback captures the current video frame automatically on submit.
   } catch(e) {
     $('#guestProjectName').textContent='Ссылка недействительна'; $('#guestClientName').textContent=e.message||'Ссылка истекла или была отозвана.';
     $('#guestProjectStatus').hidden=true; $('#commentForm').hidden=true; $('#uploadPanel').hidden=true; $('#guestActionBar').hidden=true;
@@ -526,6 +526,35 @@ async function startVoiceRecording(){
  voiceRecorder.onstop=()=>{voiceBlob=new Blob(chunks,{type:voiceRecorder.mimeType||'audio/webm'});const p=$('#voicePreview');p.src=URL.createObjectURL(voiceBlob);p.hidden=false;$('#voiceRecordState').textContent='Запись готова';$('#recordVoiceBtn').textContent='Перезаписать голос';voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;};
  voiceRecorder.start();$('#recordVoiceBtn').textContent='Остановить запись';$('#voiceRecordState').textContent='Идёт запись…';
 }
+async function captureCurrentVideoFrame(){
+ const video=$('#guestVideoStage video');
+ if(!video||video.readyState<2||!video.videoWidth||!video.videoHeight)throw new Error('Дождитесь загрузки кадра видео. Скриншот не удалось создать.');
+ video.pause();
+ const seconds=Number(video.currentTime)||0;
+ const scale=Math.min(1,1280/video.videoWidth);
+ const canvas=document.createElement('canvas');
+ canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+ canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+ const context=canvas.getContext('2d',{alpha:false});
+ if(!context)throw new Error('Браузер не поддерживает создание скриншота.');
+ try{context.drawImage(video,0,0,canvas.width,canvas.height);}
+ catch(error){throw new Error(error?.name==='SecurityError'?'Браузер заблокировал снимок кадра. Проверьте доступ к видео и CORS.':'Не удалось захватить кадр видео.');}
+ const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Не удалось сформировать скриншот.')),'image/jpeg',0.82));
+ if(blob.size>3*1024*1024)throw new Error('Скриншот получился слишком большим.');
+ return {blob,seconds,previewUrl:URL.createObjectURL(blob)};
+}
+async function uploadCommentScreenshot(blob){
+ const signed=await api({action:'create_comment_screenshot_url',token,size_bytes:blob.size,content_type:'image/jpeg'});
+ const {error}=await db.storage.from('reelreview-videos').uploadToSignedUrl(signed.path,signed.upload_token,blob,{contentType:'image/jpeg',upsert:false});
+ if(error)throw new Error('Не удалось загрузить скриншот: '+error.message);
+ return signed.path;
+}
+function showAutomaticFramePreview(url){
+ const box=$('#autoFramePreview');
+ if(!box)return;
+ box.hidden=false;
+ box.innerHTML='<img src="'+url+'" alt="Автоматически захваченный кадр"><span>Кадр будет отправлен вместе с правкой</span>';
+}
 async function uploadVoiceNote(){
  if(!voiceBlob)return null;
  const mime=voiceBlob.type.includes('ogg')?'audio/ogg':voiceBlob.type.includes('mp4')?'audio/mp4':'audio/webm';
@@ -533,19 +562,39 @@ async function uploadVoiceNote(){
  const {error}=await db.storage.from('reelreview-videos').uploadToSignedUrl(signed.path,signed.upload_token,voiceBlob,{contentType:mime,upsert:false});if(error)throw error;return signed.path;
 }
 async function addComment(e) {
-  e.preventDefault(); const body=$('#commentBody').value.trim(); if(voiceRecorder?.state==='recording')throw new Error('Остановите запись голоса.'); if(!body&&!voiceBlob&&!drawingStrokes.length)return;
-  const submit=e.submitter||$('#commentForm button[type="submit"]');if(submit)submit.disabled=true;
+  e.preventDefault();
+  const body=$('#commentBody').value.trim();
+  if(voiceRecorder?.state==='recording')throw new Error('Остановите запись голоса.');
+  if(!body&&!voiceBlob)return;
+  const submit=e.submitter||$('#commentForm button[type="submit"]');
+  if(submit)submit.disabled=true;
+  let frame=null;
   try{
+    msg('#guestMessage','Создаём скриншот текущего кадра…');
+    frame=await captureCurrentVideoFrame();
+    showAutomaticFramePreview(frame.previewUrl);
+    const screenshotPath=await uploadCommentScreenshot(frame.blob);
     const audioPath=await uploadVoiceNote();
-    await api({action:'add_comment',token,body,time_seconds:Number($('#commentTime').value||0),author_name:$('#commentAuthor').value.trim()||undefined,video_version_id:review?.versions?.[0]?.id||null,audio_path:audioPath,annotation_data:(annotationFrameData?[{type:'frame',data_url:annotationFrameData},...drawingStrokes]:drawingStrokes)});
-    $('#commentBody').value='';voiceBlob=null;drawingStrokes=[];annotationFrameData=null;$('#annotationComposer').hidden=true;$('#annotationComposer').innerHTML='';drawingEnabled=false;activeStroke=null;$('#clientDrawingCanvas')?.classList.remove('drawing-active');$('#drawOnVideoBtn').classList.remove('active');$('#drawOnVideoBtn').textContent='Рисовать на видео';$('#clientDrawingCanvas')?.getContext('2d').clearRect(0,0,$('#clientDrawingCanvas').width,$('#clientDrawingCanvas').height);$('#voicePreview').hidden=true;$('#voicePreview').removeAttribute('src');$('#voiceRecordState').textContent='Голосовое сообщение не записано';$('#recordVoiceBtn').textContent='Записать голос';
-    msg('#guestMessage','Комментарий сохранён.');
-  }finally{if(submit)submit.disabled=false;}
-  // Refresh only review data and comments. Keep the existing video element alive
-  // so its playback position and play/pause state are not reset.
-  const refreshed = await api({action:'get_review',token});
-  review = refreshed;
-  renderComments(refreshed.comments);
+    await api({action:'add_comment',token,body,time_seconds:frame.seconds,author_name:$('#commentAuthor').value.trim()||undefined,video_version_id:review?.versions?.[0]?.id||null,audio_path:audioPath,screenshot_path:screenshotPath,annotation_data:[]});
+    $('#commentBody').value='';
+    voiceBlob=null;
+    $('#voicePreview').hidden=true;
+    $('#voicePreview').removeAttribute('src');
+    $('#voiceRecordState').textContent='Голосовое сообщение не записано';
+    $('#recordVoiceBtn').textContent='Записать голос';
+    $('#autoFramePreview').hidden=true;
+    $('#autoFramePreview').innerHTML='';
+    msg('#guestMessage','Правка и скриншот отправлены.');
+    if(frame?.previewUrl)URL.revokeObjectURL(frame.previewUrl);
+    const refreshed=await api({action:'get_review',token});
+    review=refreshed;
+    renderComments(refreshed.comments);
+  }catch(error){
+    msg('#guestMessage',error.message||'Не удалось отправить правку.',true);
+    throw error;
+  }finally{
+    if(submit)submit.disabled=false;
+  }
 }
 async function approve() { await api({action:'approve',token}); msg('#guestMessage','Текущая версия принята.'); await loadGuest(); }
 function duration(file) { return new Promise((resolve,reject)=>{const u=URL.createObjectURL(file),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{URL.revokeObjectURL(u);resolve(Number.isFinite(v.duration)?v.duration:null);};v.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('Не удалось прочитать длительность видео'));};v.src=u;}); }
