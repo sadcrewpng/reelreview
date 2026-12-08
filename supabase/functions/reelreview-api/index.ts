@@ -332,9 +332,17 @@ Deno.serve(async (req: Request) => {
       const text = typeof body.body === "string" ? body.body.trim() : "";
       const audioPath = typeof body.audio_path === "string" ? body.audio_path : null;
       const rawAnnotation = Array.isArray(body.annotation_data) ? body.annotation_data : [];
-      if (rawAnnotation.length > 100) throw new ApiError("Слишком много штрихов на рисунке");
+      if (rawAnnotation.length > 101) throw new ApiError("Слишком много элементов разметки");
       let totalPoints = 0;
+      let frameItem: { type: string; data_url: string } | null = null;
       const annotationData = rawAnnotation.map((stroke: any) => {
+        if (stroke?.type === "frame") {
+          if (frameItem || typeof stroke.data_url !== "string" || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(stroke.data_url) || stroke.data_url.length > 180000) {
+            throw new ApiError("Некорректный снимок кадра");
+          }
+          frameItem = { type: "frame", data_url: stroke.data_url };
+          return frameItem;
+        }
         if (!stroke || !Array.isArray(stroke.points)) throw new ApiError("Некорректная разметка кадра");
         totalPoints += stroke.points.length;
         if (!stroke.points.length || stroke.points.length > 2000 || totalPoints > 10000) throw new ApiError("Слишком много точек на рисунке");
