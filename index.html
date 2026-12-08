@@ -16,12 +16,12 @@
     <aside class="app-sidebar">
       <a class="brand" href="/" aria-label="Timecodes"><span class="brand-mark"><span>▶</span></span><span>Timecodes</span></a>
       <nav class="side-nav" aria-label="Основная навигация">
-        <a class="nav-item active" href="#projects"><span class="nav-icon">▦</span>Проекты</a>
-        <a class="nav-item" href="#projects"><span class="nav-icon">◷</span>Архив</a>
-        <a class="nav-item" href="#projects"><span class="nav-icon">♧</span>Клиенты</a>
-        <a class="nav-item" href="#settings"><span class="nav-icon">⚙</span>Настройки</a>
+        <a class="nav-item active" href="#projects" data-nav="projects"><span class="nav-icon">▦</span>Проекты</a>
+        <a class="nav-item" href="#projects" data-nav="archive"><span class="nav-icon">◷</span>Архив</a>
+        <a class="nav-item" href="#projects" data-nav="clients"><span class="nav-icon">♧</span>Клиенты</a>
+        <a class="nav-item" href="#settings" data-nav="settings"><span class="nav-icon">⚙</span>Настройки</a>
       </nav>
-      <div class="sidebar-profile"><span class="profile-avatar">R</span><span><strong>Росенс Т.</strong><small>Монтажёр</small></span><span class="profile-chevron">⌄</span></div>
+      <button class="sidebar-profile" id="profileShortcut" type="button"><span class="profile-avatar" id="profileAvatar">?</span><span><strong id="sidebarDisplayName">Аккаунт</strong><small id="sidebarRole">Монтажёр</small></span><span class="profile-chevron">⌄</span></button>
     </aside>
 
     <section class="app-main">
@@ -41,6 +41,7 @@
             <button class="tab" id="signupTab" type="button">Создать аккаунт</button>
           </div>
           <form id="authForm" class="form-stack">
+            <label id="signupNameWrap" hidden>Ваше имя<input id="signupName" type="text" maxlength="80" autocomplete="name" placeholder="Как к вам обращаться" /></label>
             <label>Email<input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com" /></label>
             <label>Пароль<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Не менее 6 символов" /></label>
             <button class="primary wide" id="authSubmit" type="submit">Войти</button>
@@ -51,7 +52,7 @@
 
       <section class="dashboard-view" id="dashboardView" hidden>
         <div class="welcome-banner">
-          <div class="welcome-copy"><span class="eyebrow">ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>Привет, Тони! <span class="wave">✋</span></h1><p>Рабочие проекты, версии и обратная связь от клиентов в одном месте.</p></div>
+          <div class="welcome-copy"><span class="eyebrow">ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>Привет, <span id="welcomeName">...</span>! <span class="wave">✋</span></h1><p>Рабочие проекты, версии и обратная связь от клиентов в одном месте.</p></div>
           <button class="banner-action" type="button" id="newProjectShortcut"><span>＋</span> Новый проект</button>
         </div>
         <div class="dashboard-heading" id="projects">
@@ -83,6 +84,29 @@
           </section>
         </div>
         <div class="project-list" id="projectList"></div>
+        <section class="settings-view" id="settingsView" hidden>
+          <div class="settings-heading"><span class="eyebrow">АККАУНТ</span><h1>Настройки</h1><p class="muted-copy">Управляйте профилем и параметрами входа в Timecodes.</p></div>
+          <div class="settings-card">
+            <div class="settings-card-heading"><span class="settings-avatar" id="settingsAvatar">?</span><div><h2>Профиль</h2><p class="muted-copy">Эти данные используются в рабочем пространстве.</p></div></div>
+            <form id="profileSettingsForm" class="settings-form">
+              <label>Отображаемое имя<input id="settingsDisplayName" maxlength="80" required placeholder="Ваше имя" /></label>
+              <label>Email аккаунта<input id="settingsEmail" type="email" disabled /></label>
+              <p class="settings-hint">Имя отображается в приветствии и профиле монтажёра. Email изменить здесь нельзя.</p>
+              <button class="primary" type="submit" id="saveProfileBtn">Сохранить профиль</button>
+              <p class="form-message" id="settingsMessage" role="status"></p>
+            </form>
+          </div>
+          <div class="settings-card">
+            <div><h2>Безопасность</h2><p class="muted-copy">Смените пароль для входа в аккаунт.</p></div>
+            <form id="passwordSettingsForm" class="settings-form">
+              <label>Новый пароль<input id="settingsPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Не менее 6 символов" /></label>
+              <label>Повторите новый пароль<input id="settingsPasswordConfirm" type="password" minlength="6" autocomplete="new-password" placeholder="Повторите пароль" /></label>
+              <button class="secondary" type="submit" id="savePasswordBtn">Обновить пароль</button>
+              <p class="form-message" id="passwordMessage" role="status"></p>
+            </form>
+          </div>
+          <div class="settings-card settings-logout"><div><h2>Сеанс</h2><p class="muted-copy">Завершить работу на этом устройстве.</p></div><button class="secondary" id="settingsSignOut" type="button">Выйти из аккаунта</button></div>
+        </section>
       </section>
 
       <section class="guest-view" id="guestView" hidden>
