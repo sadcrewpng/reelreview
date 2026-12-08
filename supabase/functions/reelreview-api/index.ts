@@ -268,7 +268,7 @@ Deno.serve(async (req: Request) => {
         const commentLimit = 10;
         const [{ data: versions, error: versionsError }, { data: comments, error: commentsError, count: commentsCount }] = await Promise.all([
           admin.from("video_versions").select("id, version_number, duration_seconds, created_at").eq("project_id", projectId).order("version_number", { ascending: false }),
-          admin.from("comments").select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at", { count: "exact" }).eq("project_id", projectId).order("created_at", { ascending: false }).range(commentOffset, commentOffset + commentLimit - 1),
+          admin.from("comments").select("id, video_version_id, time_seconds, body, author_name, status, audio_path, screenshot_path, annotation_data, created_at", { count: "exact" }).eq("project_id", projectId).order("created_at", { ascending: false }).range(commentOffset, commentOffset + commentLimit - 1),
         ]);
         if (versionsError || commentsError) throw new ApiError("Не удалось загрузить данные проекта", 500);
         const safeComments = await Promise.all((comments ?? []).map(async (comment) => {
@@ -418,7 +418,7 @@ Deno.serve(async (req: Request) => {
         screenshot_path: screenshotPath,
         annotation_data: annotationData,
         status: "open",
-      }).select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at").single();
+      }).select("id, video_version_id, time_seconds, body, author_name, status, audio_path, screenshot_path, annotation_data, created_at").single();
       if (error || !data) throw new ApiError("Не удалось сохранить комментарий", 500);
       return json({ comment: data });
     }
