@@ -60,17 +60,19 @@ async function loadProjects() {
   box.innerHTML=projects.map(p=>{
     const linksFor=byProject.get(p.id)||[];
     const rows=linksFor.map(l=>{const expired=l.expires_at&&Date.parse(l.expires_at)<=Date.now(), disabled=!!l.revoked_at||!!expired, status=l.revoked_at?'Отозвана':expired?'Истекла':'Активна'; return `<div class="managed-link"><span>${l.role==='contractor'?'Исполнитель':'Заказчик'} · ${status}<small>До ${new Date(l.expires_at).toLocaleString('ru-RU')}</small></span>${disabled?'':`<button class="tiny" data-revoke-link="${esc(l.id)}" type="button">Отозвать</button>`}</div>`;}).join('');
-    const state=p.status==='approved'?'approved':p.status==='draft'?'draft':'review';
-    const stateLabel=state==='approved'?'Согласовано':state==='draft'?'Черновик':'На проверке';
-    const stateClass=state==='approved'?'status-approved':state==='draft'?'status-draft':'status-review';
+    const state=p.status==='approved'?'approved':p.status==='draft'?'draft':(['changes','needs_changes','revision'].includes(p.status)?'changes':'review');
+    const stateLabel=state==='approved'?'Согласовано':state==='draft'?'Черновик':state==='changes'?'Нужны правки':'На проверке';
+    const stateClass=state==='approved'?'status-approved':state==='draft'?'status-draft':state==='changes'?'status-changes':'status-review';
     const tone=(projects.indexOf(p)%4)+1;
     return `<article class="project-card" data-project-id="${esc(p.id)}" data-status="${state}" data-search="${esc((p.name+' '+(p.client_name||'')).toLowerCase())}">
       <div class="project-thumb" data-tone="${tone}" aria-hidden="true"><span>▶</span><small>VIDEO</small></div>
-      <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p><span class="status-pill ${stateClass}">${stateLabel}</span></div>
+      <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p></div>
+      <span class="status-pill ${stateClass}">${stateLabel}</span>
+      <div class="owner-review"><h3>Последние правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>
       <div class="project-actions"><button class="primary" data-create-link="client" type="button">↗ Ссылка клиенту</button><button class="secondary" data-owner-toggle type="button">Загрузить версию</button></div>
+      <button class="project-menu" type="button" aria-label="Дополнительные действия" title="Дополнительные действия">⋮</button>
       <div class="link-result" aria-live="polite"></div>
       <div class="owner-upload" hidden><h3>Новая версия видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить видео</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div>
-      <div class="owner-review"><h3>Последние правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Загружаем…</p></div></div>
       ${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}
     </article>`;
   }).join('');
