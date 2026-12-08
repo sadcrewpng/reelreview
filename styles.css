@@ -198,3 +198,18 @@ body:has(#guestView:not([hidden])) .timeline-notes{margin-top:10px!important;pad
 .player-frame{position:relative}
 .client-drawing-canvas{position:absolute;z-index:4;pointer-events:none;touch-action:none}
 .client-drawing-canvas.drawing-active{pointer-events:auto;cursor:crosshair;touch-action:none}
+
+.client-drawing-canvas{position:absolute;z-index:5;pointer-events:none;touch-action:none}
+.client-drawing-canvas.drawing-active{pointer-events:auto;cursor:crosshair;touch-action:none}
+.client-feedback-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.client-feedback-tools #voiceRecordState{font-size:11px;color:#71839a}
+.client-feedback-tools audio,.comment-audio{width:min(100%,280px);height:34px}
+.client-feedback-tools button.active{background:#ffe2df;color:#b42318}
+.note-client{display:grid;gap:7px;padding:12px;border:1px solid #e6edf3;border-radius:12px;background:#fff}
+.note-client .note-jump{display:flex;align-items:center;gap:10px;border:0;background:transparent;text-align:left;cursor:pointer}
+.note-client .note-text{flex:1;min-width:0}
+.annotation-preview{font-size:10px;color:#9b4b3f;background:#fff3f1;border-radius:7px;padding:5px 8px}
+.owner-comment-actions{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.owner-comment-actions select{padding:7px 9px;border:1px solid #dce7ef;border-radius:8px;background:#fff;color:#24415a}
+.owner-comment audio{display:block;width:min(100%,280px);height:32px;margin:8px 0}
+.timeline-marker.is-active{background:#ff8a00;transform:translateX(-50%) scale(1.5);box-shadow:0 0 0 5px #ff8a0033}
