@@ -2,7 +2,16 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.0';
 
 const cfg = window.REELREVIEW_CONFIG;
 if (!cfg?.supabaseUrl || !cfg?.supabasePublishableKey) throw new Error('Не настроен Supabase. Проверьте config.js.');
-const db = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey);
+const db = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
+  auth: {
+    storage: window.localStorage,
+    storageKey: 'timecodes-auth-v1',
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    flowType: 'pkce'
+  }
+});
 const $ = (s) => document.querySelector(s);
 const views = ['#authView', '#dashboardView', '#guestView'];
 const token = new URLSearchParams(location.search).get('share');
@@ -378,5 +387,21 @@ function filterProjects(){
 }
 $('#signOutBtn').addEventListener('click',async()=>{await db.auth.signOut();await dashboard();});
 
-if(token) await loadGuest();
-else { const {data:{session}}=await db.auth.getSession(); if(session) await dashboard(); else show('#authView'); }
+if(token) {
+  await loadGuest();
+} else {
+  // Restore the saved browser session before showing the login screen.
+  const {data:{session},error}=await db.auth.getSession();
+  if(error) console.warn('Could not restore saved session:',error);
+  if(session) {
+    await dashboard();
+  } else {
+    show('#authView');
+  }
+  db.auth.onAuthStateChange((event,session)=>{
+    if(event==='SIGNED_OUT') {
+      show('#authView');
+      $('#signOutBtn').hidden=true;
+    }
+  });
+}
