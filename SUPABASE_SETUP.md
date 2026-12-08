@@ -1,20 +1,35 @@
-# Supabase: текущее состояние и план
+# Supabase setup and deployed state
 
-Подключённый проект: `SaaS` (`ugqczravuraumintltvf`), регион EU North.
+Connected project: `SaaS` (`ugqczravuraumintltvf`), region `eu-north-1`. Project status was verified as `ACTIVE_HEALTHY`.
 
-По результатам предварительной проверки в базе существуют таблицы `projects`, `video_versions` и `comments`. Текущие политики RLS разрешают управление данными владельцу проекта с ролью `authenticated`. Это не обеспечивает сценарий доступа заказчика и стороннего исполнителя по приватной ссылке без регистрации.
+## Database
 
-Storage bucket для видео на момент проверки не был создан.
+The connected database contains `projects`, `video_versions`, `comments`, `project_members`, and `share_links`. RLS is enabled on all five tables. Owner policies protect project management. Authenticated members can read projects, video versions, and comments based on membership. Contractors can add video versions only when `can_upload` is enabled. Guest users do not receive direct Data API access.
 
-## Что требуется до подключения фронтенда
+`share_links` stores only SHA 256 hashes of random 256 bit tokens, along with role permissions, expiration, revocation time, and creator. The raw token is returned once when the owner creates the link.
 
-1. Утвердить модель участников проекта и их роли: владелец, заказчик, исполнитель.
-2. Для доступа по ссылке хранить только хеш случайного токена, задавать срок действия, права и возможность отзыва. Не использовать последовательные или предсказуемые идентификаторы.
-3. Пересмотреть RLS для всех операций чтения и записи. Не открывать таблицы и bucket публично ради удобства ссылок.
-4. Создать приватный Storage bucket и политики доступа к объектам на основе проверенного членства или серверной проверки токена.
-5. Для публичного приглашения использовать серверную функцию, которая проверяет токен и выдаёт минимально необходимые права. Секреты Supabase service role должны оставаться только на сервере.
-6. Добавить миграции SQL и проверить доступ владельца, заказчика, исполнителя, а также истёкшие и отозванные приглашения.
+## Storage
 
-## Предупреждение
+Private bucket: `reelreview-videos`. Maximum file size: 50 MiB. Allowed types: MP4, QuickTime/MOV, WebM, and Matroska/MKV. RLS policies permit owners and authorized project members to read objects, and owners or upload enabled contractors to upload. Guest playback and uploads are mediated through signed URLs issued by the Edge Function.
 
-Не вставляйте `service_role` key в `index.html`, `app.js`, переменные Netlify с префиксом `VITE_` или любой другой клиентский код. Не включайте публичный доступ к Storage до завершения проверки политик.
+## Edge Function
+
+Function: `reelreview-api`. It is deployed with platform JWT verification disabled because it supports two caller types. Owner only actions validate the incoming Supabase Auth JWT with `auth.getUser()`. Guest actions validate a 64 character hex share token, hash it, check expiry and revocation, and enforce the stored permissions. The function uses server side secret keys only.
+
+Supported actions: `create_link`, `revoke_link`, `get_review`, `add_comment`, `approve`, `create_upload_url`, and `register_version`.
+
+## Frontend settings
+
+`config.js` contains the project URL and the publishable key. The publishable key is intended for browser applications. Database and Storage access remains subject to RLS. Do not add `SUPABASE_SECRET_KEYS`, `service_role`, or any other server side key to this repository.
+
+## Deploying the function from the CLI
+
+The deployed function source is in `supabase/functions/reelreview-api/index.ts`. The function configuration is in `supabase/config.toml`. Use a current Supabase CLI and run `supabase functions deploy reelreview-api --project-ref ugqczravuraumintltvf` after linking the project. The database migrations are versioned in `supabase/migrations/`.
+
+## Known limits and production checks
+
+- Video files are limited to 50 MiB by the current bucket configuration.
+- Uploads are signed but not resumable.
+- The dashboard can create and revoke share links, but it does not yet provide a full email invitation or participant management workflow.
+- Run a complete role based test using a sample owner, client link, and contractor link before storing confidential client material.
+- Confirm Netlify deploy completion and the final site URL in the Netlify dashboard.
