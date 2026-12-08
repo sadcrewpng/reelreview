@@ -3,51 +3,92 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d0e12" />
   <title>ReelReview — согласование монтажа</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">R</span><span>ReelReview</span></div>
-      <div class="project-title"><span class="muted">Проект</span> · Видео для @morozov</div>
-      <button class="ghost" id="shareBtn">Поделиться</button>
+      <a class="brand" href="/" aria-label="ReelReview">
+        <span class="brand-mark">R</span><span>ReelReview</span>
+      </a>
+      <div class="project-title" id="headerCaption">Согласование видео без бесконечных переписок</div>
+      <button class="ghost" id="signOutBtn" hidden>Выйти</button>
     </header>
 
-    <section class="workspace">
-      <div class="main-column">
-        <div class="video-card">
-          <div class="video-stage">
-            <div class="fake-video"><div class="play-ring">▶</div><div class="video-caption">PREVIEW<br><small>Загрузите видео, чтобы начать</small></div></div>
-          </div>
-          <div class="controls">
-            <button class="icon-btn" id="playBtn">▶</button>
-            <span class="time" id="timeLabel">00:12.4 / 00:37.0</span>
-            <div class="timeline" id="timeline"><div class="progress" id="progress"></div><div class="marker" style="left:32%" title="Убрать паузу"></div><div class="marker orange" style="left:64%" title="Добавить субтитр"></div><div class="marker green" style="left:81%" title="Готово"></div></div>
-            <button class="icon-btn">🔊</button>
-            <button class="icon-btn">⛶</button>
-          </div>
-          <div class="version-row"><span>Версия 3</span><span class="status-pill">На согласовании</span><button class="link-btn">Все версии</button></div>
+    <section class="auth-view" id="authView" hidden>
+      <div class="auth-card">
+        <span class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</span>
+        <h1>Все правки к видео в одном месте</h1>
+        <p class="muted-copy">Войдите, чтобы создавать проекты и отправлять заказчикам или исполнителям приватные ссылки.</p>
+        <div class="auth-tabs">
+          <button class="tab active" id="loginTab" type="button">Войти</button>
+          <button class="tab" id="signupTab" type="button">Создать аккаунт</button>
         </div>
-
-        <div class="timeline-notes">
-          <div class="section-head"><div><h2>Правки по таймкоду</h2><p>Кликни по таймлайну или добавь комментарий вручную.</p></div><button class="primary" id="addNoteBtn">+ Добавить правку</button></div>
-          <div id="notesList" class="notes-list"></div>
-        </div>
+        <form id="authForm" class="form-stack">
+          <label>Email<input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com" /></label>
+          <label>Пароль<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Не менее 6 символов" /></label>
+          <button class="primary wide" id="authSubmit" type="submit">Войти</button>
+        </form>
+        <p class="form-message" id="authMessage" role="status"></p>
       </div>
+    </section>
 
-      <aside class="sidebar">
-        <div class="side-head"><div><h2>Блокнот</h2><p>Заметки проекта</p></div><span class="online-dot">●</span></div>
-        <textarea id="projectNote" placeholder="Общие заметки по ролику..."></textarea>
-        <div class="side-divider"></div>
-        <div class="side-meta"><span>Клиент</span><strong>@morozov</strong></div>
-        <div class="side-meta"><span>Дедлайн</span><strong>Сегодня, 18:00</strong></div>
-        <div class="side-divider"></div>
-        <button class="secondary wide" id="approveBtn">✓ Принять текущую версию</button>
-        <p class="hint">Клиент увидит только ссылку на просмотр и сможет оставить правки без регистрации.</p>
-      </aside>
+    <section class="dashboard-view" id="dashboardView" hidden>
+      <div class="dashboard-heading">
+        <div><span class="eyebrow">МОИ ПРОЕКТЫ</span><h1>Рабочее пространство</h1><p class="muted-copy">Создавайте проекты и приглашайте участников по приватной ссылке.</p></div>
+      </div>
+      <form class="create-project" id="createProjectForm">
+        <div><label for="projectName">Название проекта</label><input id="projectName" required maxlength="100" placeholder="Например, Reels для бренда" /></div>
+        <div><label for="clientName">Клиент</label><input id="clientName" maxlength="100" placeholder="Имя или @username" /></div>
+        <button class="primary" type="submit">+ Создать проект</button>
+      </form>
+      <p class="form-message" id="projectMessage" role="status"></p>
+      <div class="project-list" id="projectList"></div>
+    </section>
+
+    <section class="guest-view" id="guestView" hidden>
+      <div class="guest-heading">
+        <div><span class="eyebrow" id="guestRole">ПРОСМОТР ПРОЕКТА</span><h1 id="guestProjectName">Загрузка проекта…</h1><p class="muted-copy" id="guestClientName"></p></div>
+        <span class="status-pill" id="guestProjectStatus">На согласовании</span>
+      </div>
+      <div class="workspace guest-workspace">
+        <div class="main-column">
+          <div class="video-card">
+            <div class="video-stage" id="guestVideoStage">
+              <div class="fake-video"><div class="play-ring">▶</div><div class="video-caption">REELREVIEW<br><small>В этой версии проекта пока нет видео</small></div></div>
+            </div>
+            <div class="version-row"><span id="guestVersionLabel">Нет загруженных версий</span><span class="muted" id="guestVersionDate"></span></div>
+          </div>
+          <div class="timeline-notes">
+            <div class="section-head"><div><h2>Правки по таймкоду</h2><p>Комментарии видны участникам проекта по этой ссылке.</p></div></div>
+            <div class="notes-list" id="guestComments"></div>
+            <form class="comment-form" id="commentForm" hidden>
+              <label for="commentTime">Таймкод, секунды</label><input id="commentTime" type="number" min="0" step="0.1" value="0" />
+              <label for="commentAuthor">Ваше имя</label><input id="commentAuthor" maxlength="80" placeholder="Например, Анна" />
+              <label for="commentBody">Комментарий</label><textarea id="commentBody" maxlength="2000" required placeholder="Что нужно изменить в ролике?"></textarea>
+              <button class="primary" type="submit">Отправить правку</button>
+            </form>
+          </div>
+        </div>
+        <aside class="sidebar guest-sidebar">
+          <div class="side-head"><div><h2>Действия</h2><p>Доступ по приватной ссылке</p></div><span class="online-dot">●</span></div>
+          <div id="uploadPanel" hidden>
+            <label for="videoFile">Новая версия видео</label>
+            <input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" />
+            <button class="secondary wide" id="uploadBtn" type="button">Загрузить версию</button>
+            <p class="hint">До 50 МиБ. Поддерживаются MP4, MOV, WebM и MKV.</p>
+            <div class="side-divider"></div>
+          </div>
+          <button class="secondary wide" id="approveBtn" hidden>✓ Принять текущую версию</button>
+          <p class="hint" id="guestAccessHint">Возможности определяются владельцем проекта.</p>
+          <p class="form-message" id="guestMessage" role="status"></p>
+        </aside>
+      </div>
     </section>
   </main>
-  <script src="./app.js"></script>
+  <script src="./config.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
