@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReelReview — согласование монтажа</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">R</span><span>ReelReview</span></div>
+      <div class="project-title"><span class="muted">Проект</span> · Видео для @morozov</div>
+      <button class="ghost" id="shareBtn">Поделиться</button>
+    </header>
+
+    <section class="workspace">
+      <div class="main-column">
+        <div class="video-card">
+          <div class="video-stage">
+            <div class="fake-video"><div class="play-ring">▶</div><div class="video-caption">PREVIEW<br><small>Загрузите видео, чтобы начать</small></div></div>
+          </div>
+          <div class="controls">
+            <button class="icon-btn" id="playBtn">▶</button>
+            <span class="time" id="timeLabel">00:12.4 / 00:37.0</span>
+            <div class="timeline" id="timeline"><div class="progress" id="progress"></div><div class="marker" style="left:32%" title="Убрать паузу"></div><div class="marker orange" style="left:64%" title="Добавить субтитр"></div><div class="marker green" style="left:81%" title="Готово"></div></div>
+            <button class="icon-btn">🔊</button>
+            <button class="icon-btn">⛶</button>
+          </div>
+          <div class="version-row"><span>Версия 3</span><span class="status-pill">На согласовании</span><button class="link-btn">Все версии</button></div>
+        </div>
+
+        <div class="timeline-notes">
+          <div class="section-head"><div><h2>Правки по таймкоду</h2><p>Кликни по таймлайну или добавь комментарий вручную.</p></div><button class="primary" id="addNoteBtn">+ Добавить правку</button></div>
+          <div id="notesList" class="notes-list"></div>
+        </div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="side-head"><div><h2>Блокнот</h2><p>Заметки проекта</p></div><span class="online-dot">●</span></div>
+        <textarea id="projectNote" placeholder="Общие заметки по ролику..."></textarea>
+        <div class="side-divider"></div>
+        <div class="side-meta"><span>Клиент</span><strong>@morozov</strong></div>
+        <div class="side-meta"><span>Дедлайн</span><strong>Сегодня, 18:00</strong></div>
+        <div class="side-divider"></div>
+        <button class="secondary wide" id="approveBtn">✓ Принять текущую версию</button>
+        <p class="hint">Клиент увидит только ссылку на просмотр и сможет оставить правки без регистрации.</p>
+      </aside>
+    </section>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
