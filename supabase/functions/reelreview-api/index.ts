@@ -255,6 +255,10 @@ Deno.serve(async (req: Request) => {
       }
 
       if (body.action === "owner_review") {
+        const { error: viewedError } = await admin.from("projects")
+          .update({ owner_last_viewed_at: new Date().toISOString() })
+          .eq("id", projectId);
+        if (viewedError) throw new ApiError("Не удалось обновить отметку просмотра правок", 500);
         const commentOffset = Math.max(0, Math.min(1000000, Number(body.offset) || 0));
         const commentLimit = 10;
         const [{ data: versions, error: versionsError }, { data: comments, error: commentsError, count: commentsCount }] = await Promise.all([
