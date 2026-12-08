@@ -133,7 +133,7 @@ async function getReview(admin: ReturnType<typeof createClient>, link: Record<st
       .eq("project_id", link.project_id)
       .order("version_number", { ascending: false }),
     admin.from("comments")
-      .select("id, video_version_id, time_seconds, body, author_name, status, created_at")
+      .select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at")
       .eq("project_id", link.project_id)
       .order("time_seconds", { ascending: true }),
   ]);
@@ -150,6 +150,15 @@ async function getReview(admin: ReturnType<typeof createClient>, link: Record<st
     };
   }));
 
+  const safeComments = await Promise.all((comments ?? []).map(async (comment) => {
+    let audio_url: string | null = null;
+    if (comment.audio_path) {
+      const { data } = await admin.storage.from(BUCKET).createSignedUrl(comment.audio_path, 600);
+      audio_url = data?.signedUrl ?? null;
+    }
+    return { ...comment, audio_url };
+  }));
+
   return {
     project,
     permissions: {
@@ -159,7 +168,7 @@ async function getReview(admin: ReturnType<typeof createClient>, link: Record<st
       can_approve: link.can_approve,
     },
     versions: safeVersions,
-    comments: comments ?? [],
+    comments: safeComments,
   };
 }
 
@@ -226,18 +235,40 @@ Deno.serve(async (req: Request) => {
     }
 
 
-    if (body.action === "owner_review" || body.action === "create_owner_upload_url" || body.action === "register_owner_version") {
+    if (body.action === "owner_review" || body.action === "update_comment_status" || body.action === "create_owner_upload_url" || body.action === "register_owner_version") {
       const user = await requireUser(req);
       const projectId = String(body.project_id ?? "");
       await ownerProject(admin, projectId, user.id);
 
+      if (body.action === "update_comment_status") {
+        const commentId = String(body.comment_id ?? "");
+        const status = String(body.status ?? "");
+        if (!["open", "in_progress", "done"].includes(status)) throw new ApiError("Некорректный статус комментария");
+        const { data, error } = await admin.from("comments")
+          .update({ status })
+          .eq("id", commentId)
+          .eq("project_id", projectId)
+          .select("id, status")
+          .maybeSingle();
+        if (error || !data) throw new ApiError("Не удалось обновить статус комментария", 404);
+        return json({ comment: data });
+      }
+
       if (body.action === "owner_review") {
         const [{ data: versions, error: versionsError }, { data: comments, error: commentsError }] = await Promise.all([
           admin.from("video_versions").select("id, version_number, duration_seconds, created_at").eq("project_id", projectId).order("version_number", { ascending: false }),
-          admin.from("comments").select("id, video_version_id, time_seconds, body, author_name, status, created_at").eq("project_id", projectId).order("created_at", { ascending: false }),
+          admin.from("comments").select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at").eq("project_id", projectId).order("created_at", { ascending: false }),
         ]);
         if (versionsError || commentsError) throw new ApiError("Не удалось загрузить данные проекта", 500);
-        return json({ versions: versions ?? [], comments: comments ?? [] });
+        const safeComments = await Promise.all((comments ?? []).map(async (comment) => {
+          let audio_url: string | null = null;
+          if (comment.audio_path) {
+            const { data } = await admin.storage.from(BUCKET).createSignedUrl(comment.audio_path, 600);
+            audio_url = data?.signedUrl ?? null;
+          }
+          return { ...comment, audio_url };
+        }));
+        return json({ versions: versions ?? [], comments: safeComments });
       }
 
       if (body.action === "create_owner_upload_url") {
@@ -283,11 +314,42 @@ Deno.serve(async (req: Request) => {
       return json(await getReview(admin, link));
     }
 
+    if (body.action === "create_comment_audio_url") {
+      if (!link.can_comment) throw new ApiError("Для этой ссылки запись комментариев отключена", 403);
+      const sizeBytes = Number(body.size_bytes);
+      const contentType = String(body.content_type ?? "");
+      if (!Number.isFinite(sizeBytes) || sizeBytes < 1 || sizeBytes > 12 * 1024 * 1024) throw new ApiError("Голосовое сообщение должно быть не более 12 МиБ");
+      if (!["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg"].includes(contentType)) throw new ApiError("Формат аудио не поддерживается");
+      const extension = contentType === "audio/ogg" ? "ogg" : contentType === "audio/mp4" ? "m4a" : contentType === "audio/mpeg" ? "mp3" : "webm";
+      const path = `${link.project_id}/voice-${crypto.randomUUID()}.${extension}`;
+      const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+      if (error || !data) throw new ApiError("Не удалось подготовить загрузку аудио", 500);
+      return json({ path, upload_token: data.token });
+    }
+
     if (body.action === "add_comment") {
       if (!link.can_comment) throw new ApiError("Для этой ссылки комментарии отключены", 403);
       const text = typeof body.body === "string" ? body.body.trim() : "";
+      const audioPath = typeof body.audio_path === "string" ? body.audio_path : null;
+      const rawAnnotation = Array.isArray(body.annotation_data) ? body.annotation_data : [];
+      if (rawAnnotation.length > 100) throw new ApiError("Слишком много штрихов на рисунке");
+      let totalPoints = 0;
+      const annotationData = rawAnnotation.map((stroke: any) => {
+        if (!stroke || !Array.isArray(stroke.points)) throw new ApiError("Некорректная разметка кадра");
+        totalPoints += stroke.points.length;
+        if (!stroke.points.length || stroke.points.length > 2000 || totalPoints > 10000) throw new ApiError("Слишком много точек на рисунке");
+        const color = typeof stroke.color === "string" && /^#[0-9a-f]{6}$/i.test(stroke.color) ? stroke.color : "#ff3b30";
+        const points = stroke.points.map((point: any) => {
+          const x = Number(point?.x), y = Number(point?.y);
+          if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) throw new ApiError("Некорректные координаты рисунка");
+          return { x, y };
+        });
+        return { color, points };
+      });
       const seconds = Number(body.time_seconds);
-      if (!text || text.length > 2000) throw new ApiError("Комментарий должен содержать от 1 до 2000 символов");
+      if ((!text && !audioPath && !annotationData.length) || text.length > 2000) throw new ApiError("Добавьте текст, голосовое сообщение или рисунок");
+      if (annotationData.length > 100) throw new ApiError("Слишком много штрихов на рисунке");
+      if (audioPath && !audioPath.startsWith(`${link.project_id}/voice-`)) throw new ApiError("Некорректный аудиофайл");
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10800) {
         throw new ApiError("Некорректный таймкод");
       }
@@ -313,9 +375,11 @@ Deno.serve(async (req: Request) => {
         author_id: null,
         author_name: authorName || "Гость",
         time_seconds: seconds,
-        body: text,
+        body: text || (audioPath ? "Голосовой комментарий" : "Комментарий с рисунком"),
+        audio_path: audioPath,
+        annotation_data: annotationData,
         status: "open",
-      }).select("id, video_version_id, time_seconds, body, author_name, status, created_at").single();
+      }).select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at").single();
       if (error || !data) throw new ApiError("Не удалось сохранить комментарий", 500);
       return json({ comment: data });
     }
