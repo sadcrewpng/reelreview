@@ -131,7 +131,9 @@
               <form class="comment-form" id="commentForm" hidden>
                 <label for="commentTime">Таймкод, секунды</label><input id="commentTime" type="number" min="0" step="0.1" value="0" />
                 <label for="commentAuthor">Ваше имя</label><input id="commentAuthor" maxlength="80" placeholder="Например, Анна" />
-                <label for="commentBody">Комментарий</label><textarea id="commentBody" maxlength="2000" required placeholder="Что нужно изменить в ролике?"></textarea>
+                <label for="commentBody">Комментарий</label><textarea id="commentBody" maxlength="2000" placeholder="Что нужно изменить в ролике?"></textarea>
+                <div class="client-feedback-tools"><button class="secondary" id="recordVoiceBtn" type="button">Записать голос</button><span id="voiceRecordState">Голосовое сообщение не записано</span><audio id="voicePreview" controls hidden></audio><button class="secondary" id="drawOnVideoBtn" type="button">Рисовать на видео</button><button class="secondary" id="clearDrawingBtn" type="button">Очистить рисунок</button></div>
+                <p class="hint">Можно отправить текст, голосовое сообщение или рисунок на кадре.</p>
                 <button class="primary" type="submit">Отправить правку</button>
               </form>
             </div>
