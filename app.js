@@ -132,6 +132,7 @@ async function createLink(button) {
 
 function renderComments(rows) {
   const box=$('#guestComments');
+  const count=$('#noteCount'); if(count)count.textContent=(rows?.length||0)+' '+((rows?.length||0)===1?'комментарий':'комментариев');
   const video=$('#guestVideoStage video');
   const duration=video?.duration||review?.versions?.[0]?.duration_seconds||0;
   const markers=(rows||[]).filter(c=>Number.isFinite(Number(c.time_seconds))&&Number(c.time_seconds)>=0).map(c=>{
@@ -155,6 +156,7 @@ function updatePlayerUI(video) {
   if(elapsed)elapsed.textContent=formatClock(video.currentTime);
   if(total)total.textContent=formatClock(duration);
   if(play){play.textContent=video.paused?'▶':'Ⅱ';play.setAttribute('aria-label',video.paused?'Воспроизвести':'Пауза');}
+  document.querySelectorAll('.timeline-marker,.note-jump').forEach(item=>{const active=Math.abs(Number(item.dataset.seek)-video.currentTime)<0.75;item.classList.toggle('is-active',active);});
 }
 function seekVideo(seconds) {
   const video=$('#guestVideoStage video');
