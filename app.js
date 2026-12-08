@@ -242,7 +242,7 @@ async function dashboard() {
 
 async function loadProjects() {
   const box=$('#projectList'); box.innerHTML='<p class="muted-copy">Загружаем проекты…</p>';
-  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at,owner_last_viewed_at').is('archived_at',null).order('created_at',{ascending:false});
+  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at,owner_last_viewed_at').order('created_at',{ascending:false});
   if(error) { box.textContent=error.message; return; }
   if(!projects?.length) { box.innerHTML='<div class="empty-state"><h2>Пока нет проектов</h2><p>Создайте первый проект, чтобы отправить ссылку на согласование.</p></div>'; return; }
   const {data:links,error:linkError}=await db.from('share_links').select('id,project_id,role,label,expires_at,revoked_at,created_at').in('project_id',projects.map(p=>p.id)).order('created_at',{ascending:false});
