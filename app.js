@@ -242,7 +242,7 @@ async function dashboard() {
 
 async function loadProjects() {
   const box=$('#projectList'); box.innerHTML='<p class="muted-copy">Загружаем проекты…</p>';
-  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at,owner_last_viewed_at').order('created_at',{ascending:false});
+  const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at,owner_last_viewed_at').is('archived_at',null).order('created_at',{ascending:false});
   if(error) { box.textContent=error.message; return; }
   if(!projects?.length) { box.innerHTML='<div class="empty-state"><h2>Пока нет проектов</h2><p>Создайте первый проект, чтобы отправить ссылку на согласование.</p></div>'; return; }
   const {data:links,error:linkError}=await db.from('share_links').select('id,project_id,role,label,expires_at,revoked_at,created_at').in('project_id',projects.map(p=>p.id)).order('created_at',{ascending:false});
@@ -287,7 +287,7 @@ async function refreshOwnerCard(card, offset=0, append=false) {
   const versions=data.versions||[], comments=data.comments||[];
   const latest=versions[0];
   const versionHtml=latest? `<p class="owner-current-version">Текущая версия: <strong>v${latest.version_number}</strong> · ${new Date(latest.created_at).toLocaleString('ru-RU')}</p>`:'<p class="muted-copy">Видео ещё не загружено.</p>';
-  const commentsHtml=comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p>${c.audio_url?`<audio controls preload="none" src="${esc(c.audio_url)}"></audio>`:''}${Array.isArray(c.annotation_data)&&c.annotation_data.length?`<div class="owner-annotation">${annotationSvg(c.annotation_data)}</div>`:''}<small>${new Date(c.created_at).toLocaleString('ru-RU')}</small><div class="owner-comment-actions"><select data-comment-status="${c.id}"><option value="open" ${c.status==='open'?'selected':''}>Открыто</option><option value="in_progress" ${c.status==='in_progress'?'selected':''}>В работе</option><option value="done" ${c.status==='done'?'selected':''}>Выполнено</option></select><button type="button" class="secondary" data-save-comment-status="${c.id}">Сохранить статус</button></div></div></div>`).join('');
+  const commentsHtml=comments.map(c=>`<div class="owner-comment"><span class="owner-comment-time">${time(c.time_seconds)}</span><div><strong>${esc(c.author_name||'Клиент')}</strong><p>${esc(c.body)}</p>${c.audio_url?`<audio controls preload="none" src="${esc(c.audio_url)}"></audio>`:''}${Array.isArray(c.annotation_data)&&c.annotation_data.length?`<div class="owner-annotation">${annotationSvg(c.annotation_data)}</div>`:''}<small>${new Date(c.created_at).toLocaleString('ru-RU')}</small><label class="owner-done-toggle ${c.status==='done'?'is-done':''}"><input type="checkbox" data-comment-done="${c.id}" ${c.status==='done'?'checked':''}><span class="owner-done-check" aria-hidden="true"></span><span class="owner-done-label">${c.status==='done'?'Выполнено':'Отметить выполненным'}</span></label></div></div>`).join('');
   const oldList=box.querySelector('.owner-comments-list');
   const listHtml=append&&oldList?oldList.innerHTML+commentsHtml:commentsHtml;
   const total=Number(data.comments_count)||0, loaded=Math.min(offset+comments.length,total);
@@ -545,6 +545,28 @@ $('#loginTab').addEventListener('click',()=>authTab('login'));
 $('#signupTab').addEventListener('click',()=>authTab('signup'));
 $('#authForm').addEventListener('submit',authSubmit);
 $('#createProjectForm').addEventListener('submit',async e=>{try{await createProject(e);}catch(x){msg('#projectMessage',x.message,true);}});
+$('#projectList').addEventListener('change',async e=>{
+  const checkbox=e.target.closest('[data-comment-done]');
+  if(!checkbox)return;
+  const card=checkbox.closest('.project-card');
+  const label=checkbox.closest('.owner-done-toggle');
+  const commentId=checkbox.dataset.commentDone;
+  const previous=checkbox.checked;
+  checkbox.disabled=true;
+  label.classList.toggle('is-saving',true);
+  try{
+    await api({action:'update_comment_status',project_id:card.dataset.projectId,comment_id:commentId,status:previous?'done':'open'});
+    label.classList.toggle('is-done',previous);
+    label.querySelector('.owner-done-label').textContent=previous?'Выполнено':'Отметить выполненным';
+    msg('#projectMessage',previous?'Правка отмечена выполненной.':'Отметка о выполнении снята.');
+  }catch(error){
+    checkbox.checked=!previous;
+    msg('#projectMessage',error.message||'Не удалось обновить статус правки.',true);
+  }finally{
+    checkbox.disabled=false;
+    label.classList.remove('is-saving');
+  }
+});
 $('#projectList').addEventListener('click',async e=>{
   const feedbackToggle=e.target.closest('[data-owner-feedback-toggle]');
   if(feedbackToggle){
@@ -556,9 +578,6 @@ $('#projectList').addEventListener('click',async e=>{
   }
   const more=e.target.closest('[data-owner-load-more]');
   if(more){const card=more.closest('.project-card'),offset=Number(more.dataset.offset)||0;more.disabled=true;more.textContent='Загружаем…';try{await refreshOwnerCard(card,offset,true);}catch(error){more.disabled=false;more.textContent='Повторить загрузку';msg('#projectMessage',error.message,true);}return;}
-  const saveStatus=e.target.closest('[data-save-comment-status]');
-  if(saveStatus){const card=saveStatus.closest('.project-card'),id=saveStatus.dataset.saveCommentStatus,status=card.querySelector('[data-comment-status="'+id+'"]').value;saveStatus.disabled=true;try{await api({action:'update_comment_status',project_id:card.dataset.projectId,comment_id:id,status});await refreshOwnerCard(card);}catch(error){msg('#projectMessage',error.message,true);}finally{saveStatus.disabled=false;}return;}
-
   const archive=e.target.closest('[data-archive-project]');
   const restore=e.target.closest('[data-restore-project]');
   if(archive||restore){const card=(archive||restore).closest('.project-card');const button=archive||restore;button.disabled=true;try{const {error}=await db.from('projects').update({archived_at:archive?new Date().toISOString():null}).eq('id',card.dataset.projectId);if(error)throw error;msg('#projectMessage',archive?'Проект перемещён в архив.':'Проект восстановлен.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);button.disabled=false;}return;}
