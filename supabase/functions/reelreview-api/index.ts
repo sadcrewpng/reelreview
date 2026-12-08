@@ -255,9 +255,11 @@ Deno.serve(async (req: Request) => {
       }
 
       if (body.action === "owner_review") {
-        const [{ data: versions, error: versionsError }, { data: comments, error: commentsError }] = await Promise.all([
+        const commentOffset = Math.max(0, Math.min(1000000, Number(body.offset) || 0));
+        const commentLimit = 10;
+        const [{ data: versions, error: versionsError }, { data: comments, error: commentsError, count: commentsCount }] = await Promise.all([
           admin.from("video_versions").select("id, version_number, duration_seconds, created_at").eq("project_id", projectId).order("version_number", { ascending: false }),
-          admin.from("comments").select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at").eq("project_id", projectId).order("created_at", { ascending: false }),
+          admin.from("comments").select("id, video_version_id, time_seconds, body, author_name, status, audio_path, annotation_data, created_at", { count: "exact" }).eq("project_id", projectId).order("created_at", { ascending: false }).range(commentOffset, commentOffset + commentLimit - 1),
         ]);
         if (versionsError || commentsError) throw new ApiError("Не удалось загрузить данные проекта", 500);
         const safeComments = await Promise.all((comments ?? []).map(async (comment) => {
@@ -268,7 +270,7 @@ Deno.serve(async (req: Request) => {
           }
           return { ...comment, audio_url };
         }));
-        return json({ versions: versions ?? [], comments: safeComments });
+        return json({ versions: versions ?? [], comments: safeComments, comments_count: commentsCount ?? 0, comments_offset: commentOffset, comments_limit: commentLimit });
       }
 
       if (body.action === "create_owner_upload_url") {
