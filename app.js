@@ -72,6 +72,8 @@ function showDashboardSection(section) {
     const node=$(sel); if(node)node.hidden=!projects;
   });
   $('#settingsView').hidden=projects;
+  $('#settingsView').style.display=projects?'none':'block';
+  if(!projects) $('#settingsView').scrollIntoView({behavior:'smooth',block:'start'});
   document.querySelectorAll('[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===section));
   $('#headerCaption').textContent=section==='settings'?'Настройки аккаунта':section==='archive'?'Архив проектов':section==='clients'?'Клиенты':'Мои проекты';
   if(section==='archive'){document.querySelector('[data-filter="archived"]')?.click();}
@@ -79,7 +81,8 @@ function showDashboardSection(section) {
 }
 async function openSettings() {
   const {data:{user},error}=await db.auth.getUser();
-  if(error||!user){msg('#settingsMessage','Не удалось загрузить профиль. Войдите повторно.',true);return;}
+  if(error)throw error;
+  if(!user)throw new Error('Сессия завершена. Войдите повторно.');
   applyAccountProfile(user);
   showDashboardSection('settings');
 }
@@ -312,12 +315,18 @@ async function upload() {
 $('#profileSettingsForm').addEventListener('submit',saveProfile);
 $('#passwordSettingsForm').addEventListener('submit',savePassword);
 $('#settingsSignOut').addEventListener('click',async()=>{await db.auth.signOut();await dashboard();});
-document.querySelectorAll('[data-nav]').forEach(item=>item.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
+  const item=e.target.closest('[data-nav]');
+  if(!item)return;
   e.preventDefault();
-  if(item.dataset.nav==='settings'){openSettings();return;}
-  showDashboardSection(item.dataset.nav);
-  if(item.dataset.nav==='clients')msg('#projectMessage','Раздел клиентов пока не реализован. Список проектов доступен во вкладке «Проекты».');
-}));
+  const section=item.dataset.nav;
+  if(section==='settings'){
+    try{await openSettings();}catch(error){console.error('Settings open failed:',error);msg('#projectMessage',error.message||'Не удалось открыть настройки.',true);}
+    return;
+  }
+  showDashboardSection(section);
+  if(section==='clients')msg('#projectMessage','Раздел клиентов пока не реализован. Список проектов доступен во вкладке «Проекты».');
+});
 $('#profileShortcut').addEventListener('click',openSettings);
 $('#loginTab').addEventListener('click',()=>authTab('login'));
 $('#signupTab').addEventListener('click',()=>authTab('signup'));
