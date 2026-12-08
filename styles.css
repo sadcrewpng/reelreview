@@ -103,3 +103,33 @@ body.modal-open{overflow:hidden}
 .player-track .timeline-progress{position:absolute;left:0;right:auto;top:9px;height:4px;border-radius:9px;background:linear-gradient(90deg,#18a7e6,#c5f83f);z-index:2;pointer-events:none}
 .timeline-marker.is-active{background:#fff;border-color:#c5f83f;box-shadow:0 0 0 5px #c3f64c40,0 1px 8px #0009;transform:translateX(-50%) scale(1.2)}
 .guest-view .note-jump.is-active{border-color:#8ccde9;background:#eef9ff;box-shadow:0 0 0 2px #c7eafa55}
+
+/* Account settings */
+.settings-view{max-width:900px;padding:18px 0 50px}
+.settings-view[hidden]{display:none!important}
+.settings-heading{margin:10px 0 24px}
+.settings-heading h1{font-size:34px;letter-spacing:-1.2px;margin:7px 0;color:#142b43}
+.settings-card{display:flex;justify-content:space-between;gap:28px;padding:25px;margin:0 0 16px;border:1px solid #e3edf5;border-radius:18px;background:#fff;box-shadow:0 8px 28px #123b5c08}
+.settings-card h2{margin:0 0 5px;font-size:17px;color:#19334e}
+.settings-card-heading{display:flex;align-items:center;gap:14px;min-width:230px}
+.settings-avatar{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#0c91ce,#16b7e2);color:white;font-size:20px;font-weight:800}
+.settings-form{display:grid;gap:12px;width:min(100%,420px)}
+.settings-form label{display:grid;gap:7px;color:#587087;font-size:11px;font-weight:800}
+.settings-form input{width:100%;padding:12px 13px;border:1px solid #dce8f2;border-radius:11px;background:#fbfdff;color:#17324c;font:500 13px Manrope,sans-serif}
+.settings-form input:focus{outline:2px solid #c6eaff;border-color:#73c7ef}
+.settings-form input:disabled{background:#f1f5f8;color:#8292a1;cursor:not-allowed}
+.settings-form .primary,.settings-form .secondary{justify-self:start}
+.settings-hint{margin:0;color:#8a9aaa;font-size:11px;line-height:1.5}
+.settings-logout{align-items:center}
+.sidebar-profile{width:100%;font:inherit;text-align:left;cursor:pointer}
+.sidebar-profile:hover{border-color:#c7e3f5;background:#f8fcff}
+.sidebar-profile:focus-visible{outline:2px solid #159bd9;outline-offset:2px}
+.nav-item{cursor:pointer}
+@media(max-width:700px){
+ .settings-view{padding-top:10px}
+ .settings-card{display:grid;padding:19px;gap:18px}
+ .settings-card-heading{min-width:0}
+ .settings-form{width:100%}
+ .settings-logout{align-items:start}
+ .settings-heading h1{font-size:28px}
+}
