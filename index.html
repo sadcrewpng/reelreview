@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261208-6" />
+  <link rel="stylesheet" href="./styles.css?v=20261208-7" />
 </head>
 <body>
   <main class="app-shell">
@@ -133,7 +133,7 @@
                 <label for="commentAuthor">Ваше имя</label><input id="commentAuthor" maxlength="80" placeholder="Например, Анна" />
                 <label for="commentBody">Комментарий</label><textarea id="commentBody" maxlength="2000" placeholder="Что нужно изменить в ролике?"></textarea>
                 <div class="client-feedback-tools"><button class="secondary" id="recordVoiceBtn" type="button">Записать голос</button><span id="voiceRecordState">Голосовое сообщение не записано</span><audio id="voicePreview" controls hidden></audio><button class="secondary" id="drawOnVideoBtn" type="button">Рисовать на видео</button><button class="secondary" id="clearDrawingBtn" type="button">Очистить рисунок</button></div>
-                <p class="hint">Можно отправить текст, голосовое сообщение или рисунок на кадре.</p>
+                <div id="annotationComposer" class="annotation-composer" hidden></div><p class="hint">Нажмите «Рисовать на кадре», чтобы прикрепить снимок текущего момента. Добавьте пояснение и отправьте правку.</p>
                 <button class="primary" type="submit">Отправить правку</button>
               </form>
             </div>
@@ -145,6 +145,6 @@
     </section>
   </main>
   <script src="./config.js"></script>
-  <script type="module" src="./app.js?v=20261208-6"></script>
+  <script type="module" src="./app.js?v=20261208-7"></script>
 </body>
 </html>
