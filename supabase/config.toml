@@ -1,0 +1,2 @@
+[functions.reelreview-api]
+verify_jwt = false
