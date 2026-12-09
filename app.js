@@ -32,6 +32,7 @@ async function api(body) {
 let ownerRealtimeChannel = null;
 let ownerUnreadRefreshTimer = null;
 let ownerUnreadRefreshRunning = false;
+let ownerProjectRefreshTimer = null;
 let ownerNoticeToastTimer = null;
 
 function showOwnerNoticeToast(message) {
@@ -112,6 +113,19 @@ async function startOwnerNotifications() {
     }, payload => {
       refreshOwnerUnreadNotices(payload.new?.project_id || null);
     })
+    .on('postgres_changes', {
+      event: 'UPDATE',
+      schema: 'public',
+      table: 'projects',
+      filter: 'owner_id=eq.' + user.id
+    }, payload => {
+      clearTimeout(ownerProjectRefreshTimer);
+      ownerProjectRefreshTimer = setTimeout(() => {
+        if (!document.body.classList.contains('client-review-mode') && !$('#dashboardView').hidden) {
+          loadProjects().catch(error => console.warn('Timecodes: live project refresh failed:', error));
+        }
+      }, 180);
+    })
     .subscribe((status, error) => {
       if (status === 'SUBSCRIBED') {
         console.info('Timecodes: live comment notifications connected');
@@ -125,6 +139,8 @@ async function startOwnerNotifications() {
 }
 
 async function stopOwnerNotifications() {
+  clearTimeout(ownerProjectRefreshTimer);
+  ownerProjectRefreshTimer = null;
   if (ownerRealtimeChannel) {
     await db.removeChannel(ownerRealtimeChannel);
     ownerRealtimeChannel = null;
