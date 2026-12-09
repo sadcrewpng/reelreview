@@ -418,3 +418,5 @@ body.owner-feedback-open{overflow:hidden}
 .owner-comment-screenshot{width:min(100%,300px)}
 .owner-comment-screenshot img{max-height:190px}
 @media(max-width:640px){.comment-screenshot,.owner-comment-screenshot{width:100%}.comment-screenshot img,.owner-comment-screenshot img{max-height:220px}}
+
+.filter-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#fff0df;color:#d97706;font-size:12px;font-weight:800}.active-feedback-count{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:#fff3e6;color:#b85b00;font-size:12px;font-weight:700;white-space:nowrap}
