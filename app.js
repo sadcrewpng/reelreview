@@ -268,6 +268,13 @@ async function loadProjects() {
   const {data:unreadRows,error:unreadError}=await db.rpc('get_owner_project_unread_counts');
   if(unreadError){box.textContent=unreadError.message;return;}
   const unreadByProject=new Map((unreadRows||[]).map(row=>[row.project_id,Number(row.unread_count)||0]));
+  const {data:feedbackRows,error:feedbackError}=await db.from('comments').select('project_id,status').in('project_id',projects.map(p=>p.id));
+  if(feedbackError){box.textContent=feedbackError.message;return;}
+  const activeByProject=new Map();
+  for(const row of feedbackRows||[]) if(row.status!=='done') activeByProject.set(row.project_id,(activeByProject.get(row.project_id)||0)+1);
+  const activeFeedbackTotal=[...activeByProject.values()].reduce((sum,count)=>sum+count,0);
+  const changesFilter=document.querySelector('[data-filter="changes"]');
+  if(changesFilter) changesFilter.innerHTML='<span class="filter-dot orange"></span>Активные правки <span class="filter-count">'+activeFeedbackTotal+'</span>';
   box.innerHTML=projects.map(p=>{
     const linksFor=byProject.get(p.id)||[];
     const rows=linksFor.map(l=>{const expired=l.expires_at&&Date.parse(l.expires_at)<=Date.now(), disabled=!!l.revoked_at||!!expired, status=l.revoked_at?'Отозвана':expired?'Истекла':'Активна'; return `<div class="managed-link"><span>${l.role==='contractor'?'Исполнитель':'Заказчик'} · ${status}<small>До ${new Date(l.expires_at).toLocaleString('ru-RU')}</small></span>${disabled?'':`<button class="tiny" data-revoke-link="${esc(l.id)}" type="button">Отозвать</button>`}</div>`;}).join('');
@@ -279,7 +286,7 @@ async function loadProjects() {
       <div class="project-thumb" data-tone="${tone}" aria-hidden="true"><span>▶</span><small>VIDEO</small></div>
       <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p></div>
       <span class="status-pill ${stateClass}">${stateLabel}</span>
-      <div class="project-feedback-notice" ${state==='archived'?'hidden':''}><span class="feedback-unread-badge" data-unread-badge ${unreadByProject.get(p.id)?'':'hidden'}>${unreadByProject.get(p.id)||0} новых</span><span class="feedback-read-label" data-read-label ${unreadByProject.get(p.id)?'hidden':''}>Нет новых правок</span><button type="button" class="secondary" data-owner-feedback-toggle>Открыть правки</button></div><div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Открыть правки», чтобы загрузить комментарии.</p></div></div>
+      <div class="project-feedback-notice" ${state==='archived'?'hidden':''}><span class="feedback-unread-badge" data-unread-badge ${unreadByProject.get(p.id)?'':'hidden'}>${unreadByProject.get(p.id)||0} новых</span><span class="feedback-read-label" data-read-label ${unreadByProject.get(p.id)?'hidden':''}>Нет новых правок</span><span class="active-feedback-count" ${activeByProject.get(p.id)?'':'hidden'}>${activeByProject.get(p.id)||0} активных правок</span><button type="button" class="secondary" data-owner-feedback-toggle>Открыть правки</button></div><div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Открыть правки», чтобы загрузить комментарии.</p></div></div>
       <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">Вернуть из архива</button>':'<button class="primary" data-create-link="client" type="button">↗ Ссылка клиенту</button><button class="secondary" data-owner-toggle type="button">Загрузить версию</button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
       <div class="link-result" aria-live="polite"></div>
       <div class="owner-upload" hidden><h3>Новая версия видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить видео</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div>
