@@ -257,7 +257,8 @@ async function dashboard() {
 }
 
 async function loadProjects() {
-  const box=$('#projectList'); box.innerHTML='<p class="muted-copy">Загружаем проекты…</p>';
+  const box=$('#projectList'); if(!box || !document.contains(box)) return;
+  box.innerHTML='<p class="muted-copy">Загружаем проекты…</p>';
   const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at,owner_last_viewed_at').order('created_at',{ascending:false});
   if(error) { box.textContent=error.message; return; }
   if(!projects?.length) { box.innerHTML='<div class="empty-state"><h2>Пока нет проектов</h2><p>Создайте первый проект, чтобы отправить ссылку на согласование.</p></div>'; return; }
@@ -285,6 +286,7 @@ async function loadProjects() {
       ${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}
     </article>`;
   }).join('');
+  if(!document.contains(box)) return;
   box.querySelectorAll('.project-card').forEach(restoreSavedClientLink);
   filterProjects();
 }
@@ -371,7 +373,8 @@ const clientLinkStorageKey = projectId => 'timecodes-client-link-v1:' + projectI
 function displayCreatedLink(card, d) {
   const url=d.share_url||`${location.origin}/?share=${encodeURIComponent(d.token)}`;
   try{localStorage.setItem(clientLinkStorageKey(card.dataset.projectId),JSON.stringify({url,expires_at:d.expires_at}));}catch{}
-  const box=card.querySelector('.link-result');
+  const box=card?.querySelector('.link-result');
+  if(!box) return;
   box.innerHTML=`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="tiny" data-copy-link type="button">Копировать</button><span class="link-expiry">Активна до ${new Date(d.expires_at).toLocaleString('ru-RU')}</span>`;
   box.querySelector('[data-copy-link]').addEventListener('click',async()=>{await navigator.clipboard.writeText(url);box.querySelector('[data-copy-link]').textContent='Скопировано';});
 }
