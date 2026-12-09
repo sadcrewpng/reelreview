@@ -211,8 +211,7 @@ function showDashboardSection(section) {
   if(!projects) $('#settingsView').scrollIntoView({behavior:'smooth',block:'start'});
   document.querySelectorAll('[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===section));
   $('#headerCaption').textContent=section==='settings'?'Настройки аккаунта':section==='archive'?'Архив проектов':section==='clients'?'Клиенты':'Мои проекты';
-  if(section==='archive'){document.querySelector('[data-filter="archived"]')?.click();}
-  else if(section==='projects'){document.querySelector('[data-filter="all"]')?.click();}
+  if(section==='archive'||section==='projects') filterProjects();
 }
 async function openSettings() {
   const {data:{user},error}=await db.auth.getUser();
@@ -270,9 +269,13 @@ async function loadProjects() {
   const unreadByProject=new Map((unreadRows||[]).map(row=>[row.project_id,Number(row.unread_count)||0]));
   const {data:feedbackRows,error:feedbackError}=await db.from('comments').select('project_id,status').in('project_id',projects.map(p=>p.id));
   if(feedbackError){box.textContent=feedbackError.message;return;}
+  const archivedProjectIds=new Set(projects.filter(p=>!!p.archived_at).map(p=>p.id));
   const activeByProject=new Map();
-  for(const row of feedbackRows||[]) if(row.status!=='done') activeByProject.set(row.project_id,(activeByProject.get(row.project_id)||0)+1);
+  for(const row of feedbackRows||[]) if(row.status!=='done'&&!archivedProjectIds.has(row.project_id)) activeByProject.set(row.project_id,(activeByProject.get(row.project_id)||0)+1);
   const activeFeedbackTotal=[...activeByProject.values()].reduce((sum,count)=>sum+count,0);
+  const archivedProjectTotal=archivedProjectIds.size;
+  const archiveNav=document.querySelector('[data-nav="archive"]');
+  if(archiveNav) archiveNav.innerHTML='<span class="nav-icon">◷</span>Архив <span class="nav-count">'+archivedProjectTotal+'</span>';
   const changesFilter=document.querySelector('[data-filter="changes"]');
   if(changesFilter) changesFilter.innerHTML='<span class="filter-dot orange"></span>Активные правки <span class="filter-count">'+activeFeedbackTotal+'</span>';
   box.innerHTML=projects.map(p=>{
@@ -733,7 +736,8 @@ document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListen
 }));
 function filterProjects(){
   const query=($('#projectSearch')?.value||'').trim().toLowerCase();
-  const filter=document.querySelector('[data-filter].active')?.dataset.filter||'all';
+  const navSection=document.querySelector('[data-nav].active')?.dataset.nav||'projects';
+  const filter=navSection==='archive'?'archived':document.querySelector('[data-filter].active')?.dataset.filter||'all';
   document.querySelectorAll('.project-card').forEach(card=>{
     const status=card.dataset.status;
     const statusMatch=filter==='all'?status!=='archived':filter==='archived'?status==='archived':(filter==='approved'&&status==='approved')||(filter==='review'&&status==='review')||(filter==='changes'&&status==='changes');
