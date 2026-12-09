@@ -24,6 +24,27 @@ class ApiError extends Error {
   }
 }
 
+async function syncProjectFeedbackStatus(admin: any, projectId: string) {
+  const { count, error: countError } = await admin.from("comments")
+    .select("id", { count: "exact", head: true })
+    .eq("project_id", projectId)
+    .neq("status", "done");
+  if (countError) throw new ApiError("Не удалось проверить незавершённые правки", 500);
+  const { data: project, error: projectError } = await admin.from("projects")
+    .select("status")
+    .eq("id", projectId)
+    .maybeSingle();
+  if (projectError || !project) throw new ApiError("Не удалось обновить статус проекта", 500);
+  let nextStatus: string | null = null;
+  if ((count ?? 0) > 0) nextStatus = "changes";
+  else if (project.status === "changes" || project.status === "needs_changes" || project.status === "revision") nextStatus = "review";
+  if (nextStatus && nextStatus !== project.status) {
+    const { error } = await admin.from("projects").update({ status: nextStatus }).eq("id", projectId);
+    if (error) throw new ApiError("Не удалось обновить статус проекта", 500);
+  }
+  return nextStatus ?? project.status;
+}
+
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -256,7 +277,8 @@ Deno.serve(async (req: Request) => {
           .select("id, status")
           .maybeSingle();
         if (error || !data) throw new ApiError("Не удалось обновить статус комментария", 404);
-        return json({ comment: data });
+        const projectStatus = await syncProjectFeedbackStatus(admin, projectId);
+        return json({ comment: data, project_status: projectStatus });
       }
 
       if (body.action === "owner_review") {
@@ -420,6 +442,7 @@ Deno.serve(async (req: Request) => {
         status: "open",
       }).select("id, video_version_id, time_seconds, body, author_name, status, audio_path, screenshot_path, annotation_data, created_at").single();
       if (error || !data) throw new ApiError("Не удалось сохранить комментарий", 500);
+      await syncProjectFeedbackStatus(admin, link.project_id);
       return json({ comment: data });
     }
 
