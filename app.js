@@ -318,7 +318,7 @@ function openOwnerFeedbackModal(card,panel){
   modal.querySelector('.owner-feedback-project').textContent=card.querySelector('.project-card-heading h2')?.textContent?.trim()||'Проект';
   modal.querySelector('.owner-feedback-scroll').appendChild(panel);
   panel.hidden=false;
-  $('#projectList').appendChild(modal);
+  document.body.appendChild(modal);
   document.body.classList.add('owner-feedback-open');
   activeOwnerFeedbackCard=card;
   modal.querySelector('.owner-feedback-close').addEventListener('click',()=>closeOwnerFeedbackModal());
@@ -332,7 +332,7 @@ function closeOwnerFeedbackModal(restore=true){
   const modal=document.querySelector('#ownerFeedbackModal');
   if(!modal)return;
   const panel=modal.querySelector('.owner-review');
-  if(restore&&activeOwnerFeedbackCard&&panel){
+  if(restore&&activeOwnerFeedbackCard?.isConnected&&panel){
     activeOwnerFeedbackCard.appendChild(panel);
     panel.hidden=true;
   }
@@ -688,7 +688,9 @@ $('#projectList').addEventListener('change',async e=>{
 $('#projectList').addEventListener('click',async e=>{
   const feedbackToggle=e.target.closest('[data-owner-feedback-toggle]');
   if(feedbackToggle){
-    const card=feedbackToggle.closest('.project-card'),panel=card.querySelector('.owner-review');
+    const card=feedbackToggle.closest('.project-card');
+    if(!card)return;
+    const panel=card.querySelector('.owner-review');
     if(!panel.dataset.originalParent)panel.dataset.originalParent='project-card';
     if(!openOwnerFeedbackModal(card,panel))return;
     feedbackToggle.disabled=true;
