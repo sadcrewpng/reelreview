@@ -663,11 +663,12 @@ $('#loginTab').addEventListener('click',()=>authTab('login'));
 $('#signupTab').addEventListener('click',()=>authTab('signup'));
 $('#authForm').addEventListener('submit',authSubmit);
 $('#createProjectForm').addEventListener('submit',async e=>{try{await createProject(e);}catch(x){msg('#projectMessage',x.message,true);}});
-$('#projectList').addEventListener('change',async e=>{
+document.addEventListener('change',async e=>{
   const checkbox=e.target.closest('[data-comment-done]');
   if(!checkbox)return;
   const card=checkbox.closest('.project-card')||activeOwnerFeedbackCard;
   const label=checkbox.closest('.owner-done-toggle');
+  if(!card||!label){checkbox.checked=!checkbox.checked;return;}
   const commentId=checkbox.dataset.commentDone;
   const previous=checkbox.checked;
   checkbox.disabled=true;
