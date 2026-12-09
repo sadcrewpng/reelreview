@@ -337,8 +337,13 @@ function findOwnerFeedbackCard(element){
   return element.closest('.project-card')||document.querySelector('.project-card[data-project-id="'+CSS.escape(document.querySelector('#ownerFeedbackModal .owner-review')?.closest('.project-card')?.dataset.projectId||'')+'"]')||activeOwnerFeedbackCard;
 }
 async function refreshOwnerCard(card, offset=0, append=false) {
-  const data=await api({action:'owner_review',project_id:card.dataset.projectId,offset});
-  const box=card.querySelector('.owner-review-content')||document.querySelector('#ownerFeedbackModal .owner-review-content');
+  const projectId=card?.dataset?.projectId||activeOwnerFeedbackCard?.dataset?.projectId;
+  if(!projectId) throw new Error('Не удалось определить проект для загрузки правок. Закройте окно и откройте правки снова.');
+  const data=await api({action:'owner_review',project_id:projectId,offset});
+  const box=card?.querySelector('.owner-review-content')
+    || document.querySelector('#ownerFeedbackModal .owner-review-content')
+    || document.querySelector('.owner-review-content');
+  if(!box || !document.contains(box)) throw new Error('Окно правок больше недоступно. Закройте его и откройте заново.');
   const versions=data.versions||[], comments=data.comments||[];
   const latest=versions[0];
   const versionHtml=latest? `<p class="owner-current-version">Текущая версия: <strong>v${latest.version_number}</strong> · ${new Date(latest.created_at).toLocaleString('ru-RU')}</p>`:'<p class="muted-copy">Видео ещё не загружено.</p>';
