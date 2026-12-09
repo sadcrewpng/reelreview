@@ -278,7 +278,8 @@ async function loadProjects() {
   box.innerHTML=projects.map(p=>{
     const linksFor=byProject.get(p.id)||[];
     const rows=linksFor.map(l=>{const expired=l.expires_at&&Date.parse(l.expires_at)<=Date.now(), disabled=!!l.revoked_at||!!expired, status=l.revoked_at?'Отозвана':expired?'Истекла':'Активна'; return `<div class="managed-link"><span>${l.role==='contractor'?'Исполнитель':'Заказчик'} · ${status}<small>До ${new Date(l.expires_at).toLocaleString('ru-RU')}</small></span>${disabled?'':`<button class="tiny" data-revoke-link="${esc(l.id)}" type="button">Отозвать</button>`}</div>`;}).join('');
-    const state=p.archived_at?'archived':p.status==='approved'?'approved':p.status==='draft'?'draft':(['changes','needs_changes','revision'].includes(p.status)?'changes':'review');
+    const activeFeedbackCount=activeByProject.get(p.id)||0;
+    const state=p.archived_at?'archived':activeFeedbackCount>0?'changes':p.status==='approved'?'approved':p.status==='draft'?'draft':'review';
     const stateLabel=state==='archived'?'В архиве':state==='approved'?'Согласовано':state==='draft'?'Черновик':state==='changes'?'Нужны правки':'На проверке';
     const stateClass=state==='archived'?'status-archived':state==='approved'?'status-approved':state==='draft'?'status-draft':state==='changes'?'status-changes':'status-review';
     const tone=(projects.indexOf(p)%4)+1;
