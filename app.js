@@ -522,7 +522,7 @@ function setupPlayer(src, projectName='Видео', versionNumber=null) {
   $('#playerMute').addEventListener('click',()=>{video.muted=!video.muted;if(!video.muted&&video.volume===0)video.volume=.65;updatePlayerUI(video);});
   $('#playerVolume').addEventListener('input',event=>{video.volume=Number(event.target.value);video.muted=video.volume===0;updatePlayerUI(video);});
   $('#playerFullscreen').addEventListener('click',()=>{
-    if(mediaWrap.requestFullscreen)mediaWrap.requestFullscreen();
+    if(frame.requestFullscreen)frame.requestFullscreen();
     else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();
   });
   const track=$('#playerTrack');
