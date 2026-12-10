@@ -190,12 +190,18 @@ function shortName(name) {
 }
 function applyAccountProfile(user) {
   const name=accountDisplayName(user), initial=(name.trim()[0]||'?').toLocaleUpperCase('ru-RU');
-  $('#welcomeName').textContent=name.split(/\s+/)[0];
-  $('#sidebarDisplayName').textContent=shortName(name);
-  $('#profileAvatar').textContent=initial;
-  $('#settingsAvatar').textContent=initial;
-  $('#settingsDisplayName').value=name;
-  $('#settingsEmail').value=user.email||'';
+  const welcomeName=$('#welcomeName');
+  if(welcomeName)welcomeName.textContent=name.split(/\s+/)[0];
+  const sidebarName=$('#sidebarDisplayName');
+  if(sidebarName)sidebarName.textContent=shortName(name);
+  const profileAvatar=$('#profileAvatar');
+  if(profileAvatar)profileAvatar.textContent=initial;
+  const settingsAvatar=$('#settingsAvatar');
+  if(settingsAvatar)settingsAvatar.textContent=initial;
+  const displayNameInput=$('#settingsDisplayName');
+  if(displayNameInput)displayNameInput.value=name;
+  const emailInput=$('#settingsEmail');
+  if(emailInput)emailInput.value=user?.email||'';
 }
 function showDashboardSection(section) {
   const projects=section!=='settings';
