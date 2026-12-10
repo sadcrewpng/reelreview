@@ -623,7 +623,7 @@ body.owner-feedback-open{overflow:hidden}
   --button-primary:#2869c7;
   --button-primary-hover:#1f59a8;
   --button-primary-active:#194b90;
-  --button-primary-disabled:#7897b8;
+  --button-primary-disabled:#58799a;
   --button-primary-text:#ffffff;
   --button-secondary:#eaf0f4;
   --button-secondary-hover:#dfe9f1;
@@ -631,7 +631,7 @@ body.owner-feedback-open{overflow:hidden}
   --button-secondary-text:#344b61;
   --button-secondary-border:#cedbe5;
   --button-disabled-bg:#e8edf1;
-  --button-disabled-text:#687989;
+  --button-disabled-text:#536779;
   --button-focus:rgba(40,105,199,.28);
 }
 button{
