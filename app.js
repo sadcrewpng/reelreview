@@ -277,7 +277,11 @@ async function loadProjects() {
   if(feedbackError){box.textContent=feedbackError.message;return;}
   const archivedProjectIds=new Set(projects.filter(p=>!!p.archived_at).map(p=>p.id));
   const activeByProject=new Map();
-  for(const row of feedbackRows||[]) if(row.status!=='done'&&!archivedProjectIds.has(row.project_id)) activeByProject.set(row.project_id,(activeByProject.get(row.project_id)||0)+1);
+  const commentsByProject=new Map();
+  for(const row of feedbackRows||[]){
+    commentsByProject.set(row.project_id,(commentsByProject.get(row.project_id)||0)+1);
+    if(row.status!=='done'&&!archivedProjectIds.has(row.project_id)) activeByProject.set(row.project_id,(activeByProject.get(row.project_id)||0)+1);
+  }
   const activeFeedbackTotal=[...activeByProject.values()].reduce((sum,count)=>sum+count,0);
   const archivedProjectTotal=archivedProjectIds.size;
   const archiveNav=document.querySelector('[data-nav="archive"]');
@@ -292,15 +296,39 @@ async function loadProjects() {
     const stateLabel=state==='archived'?'В архиве':state==='approved'?'Согласовано':state==='draft'?'Черновик':state==='changes'?'Нужны правки':'На проверке';
     const stateClass=state==='archived'?'status-archived':state==='approved'?'status-approved':state==='draft'?'status-draft':state==='changes'?'status-changes':'status-review';
     const tone=(projects.indexOf(p)%4)+1;
+    const commentCount=commentsByProject.get(p.id)||0;
+    const hasActiveLink=linksFor.some(link=>!link.revoked_at&&(!link.expires_at||Date.parse(link.expires_at)>Date.now()));
+    const createdLabel=p.created_at?new Date(p.created_at).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}):'';
     return `<article class="project-card" data-project-id="${esc(p.id)}" data-status="${state}" data-search="${esc((p.name+' '+(p.client_name||'')).toLowerCase())}">
-      <div class="project-thumb" data-tone="${tone}" aria-hidden="true"><span>▶</span><small>VIDEO</small></div>
-      <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p></div>
-      <span class="status-pill ${stateClass}">${stateLabel}</span>
-      <div class="project-feedback-notice" ${state==='archived'?'hidden':''}><span class="feedback-unread-badge" data-unread-badge ${unreadByProject.get(p.id)?'':'hidden'}>${unreadByProject.get(p.id)||0} новых</span><span class="feedback-read-label" data-read-label ${unreadByProject.get(p.id)?'hidden':''}>Нет новых правок</span><span class="active-feedback-count" ${activeByProject.get(p.id)?'':'hidden'}>${activeByProject.get(p.id)||0} активных правок</span><button type="button" class="secondary" data-owner-feedback-toggle>Открыть правки</button></div><div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Открыть правки», чтобы загрузить комментарии.</p></div></div>
-      <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">↶ Вернуть из архива</button>':'<button class="primary project-share-action" data-create-link="client" type="button"><span class="action-icon">↗</span><span>Ссылка клиенту</span></button><button class="secondary project-upload-toggle" data-owner-toggle type="button"><span class="action-icon">＋</span><span>Загрузить версию</span></button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
+      <div class="project-thumb" data-tone="${tone}" role="img" aria-label="Иллюстративная обложка видеопроекта">
+        <span class="project-thumb-play" aria-hidden="true">▶</span>
+        <span class="project-thumb-label">VIDEO PROJECT</span>
+        <span class="project-thumb-index">0${tone} / TIMECODES</span>
+      </div>
+      <div class="project-card-content">
+        <div class="project-card-topline">
+          <span class="status-pill ${stateClass}">${stateLabel}</span>
+          <span class="project-card-date">${createdLabel}</span>
+        </div>
+        <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p></div>
+        <div class="project-card-meta">
+          <span><i class="meta-dot"></i>${commentCount} ${commentCount===1?'комментарий':commentCount>=2&&commentCount<=4?'комментария':'комментариев'}</span>
+          <span class="project-link-state ${hasActiveLink?'is-active':''}">${hasActiveLink?'Ссылка активна':'Нет активной ссылки'}</span>
+        </div>
+        <div class="project-feedback-notice" ${state==='archived'?'hidden':''}>
+          <div class="feedback-notice-copy">
+            <span class="feedback-unread-badge" data-unread-badge ${unreadByProject.get(p.id)?'':'hidden'}>${unreadByProject.get(p.id)||0} новых</span>
+            <span class="feedback-read-label" data-read-label ${unreadByProject.get(p.id)?'hidden':''}>Нет новых правок</span>
+            <span class="active-feedback-count" ${activeByProject.get(p.id)?'':'hidden'}>${activeByProject.get(p.id)||0} активных</span>
+          </div>
+          <button type="button" class="secondary" data-owner-feedback-toggle>Открыть правки <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">↶ Вернуть из архива</button>':'<button class="primary project-share-action" data-create-link="client" type="button"><span class="action-icon">↗</span><span>Ссылка клиенту</span></button><button class="secondary project-upload-toggle" data-owner-toggle type="button"><span class="action-icon">＋</span><span>Загрузить версию</span></button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
+      </div>
+      <div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Открыть правки», чтобы загрузить комментарии.</p></div></div>
       <div class="link-result" aria-live="polite"></div>
       <div class="owner-upload" hidden>
-        <div class="upload-panel-heading"><div><span class="eyebrow">NEW CUT</span><h3>Новая версия видео</h3></div><span class="upload-limit-badge">до 50 МиБ</span></div>
+        <div class="upload-panel-heading"><div><span class="eyebrow">НОВЫЙ МОНТАЖ</span><h3>Новая версия видео</h3></div><span class="upload-limit-badge">до 50 МиБ</span></div>
         <label class="upload-dropzone" for="owner-file-${esc(p.id)}">
           <input id="owner-file-${esc(p.id)}" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv" data-owner-file>
           <span class="upload-dropzone-icon" aria-hidden="true">↑</span>
