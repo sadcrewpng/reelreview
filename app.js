@@ -291,9 +291,20 @@ async function loadProjects() {
       <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p></div>
       <span class="status-pill ${stateClass}">${stateLabel}</span>
       <div class="project-feedback-notice" ${state==='archived'?'hidden':''}><span class="feedback-unread-badge" data-unread-badge ${unreadByProject.get(p.id)?'':'hidden'}>${unreadByProject.get(p.id)||0} новых</span><span class="feedback-read-label" data-read-label ${unreadByProject.get(p.id)?'hidden':''}>Нет новых правок</span><span class="active-feedback-count" ${activeByProject.get(p.id)?'':'hidden'}>${activeByProject.get(p.id)||0} активных правок</span><button type="button" class="secondary" data-owner-feedback-toggle>Открыть правки</button></div><div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Открыть правки», чтобы загрузить комментарии.</p></div></div>
-      <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">Вернуть из архива</button>':'<button class="primary" data-create-link="client" type="button">↗ Ссылка клиенту</button><button class="secondary" data-owner-toggle type="button">Загрузить версию</button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
+      <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">↶ Вернуть из архива</button>':'<button class="primary project-share-action" data-create-link="client" type="button"><span class="action-icon">↗</span><span>Ссылка клиенту</span></button><button class="secondary project-upload-toggle" data-owner-toggle type="button"><span class="action-icon">＋</span><span>Загрузить версию</span></button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
       <div class="link-result" aria-live="polite"></div>
-      <div class="owner-upload" hidden><h3>Новая версия видео</h3><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" data-owner-file><button class="secondary" data-owner-upload type="button">Загрузить видео</button><p class="hint">До 50 МиБ. Новая версия автоматически появится у клиента по той же ссылке.</p></div>
+      <div class="owner-upload" hidden>
+        <div class="upload-panel-heading"><div><span class="eyebrow">NEW CUT</span><h3>Новая версия видео</h3></div><span class="upload-limit-badge">до 50 МиБ</span></div>
+        <label class="upload-dropzone" for="owner-file-${esc(p.id)}">
+          <input id="owner-file-${esc(p.id)}" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv" data-owner-file>
+          <span class="upload-dropzone-icon" aria-hidden="true">↑</span>
+          <span class="upload-dropzone-copy"><strong>Перетащите видео сюда</strong><small>или нажмите, чтобы выбрать файл</small></span>
+          <span class="upload-file-name" data-upload-file-name>Файл не выбран</span>
+        </label>
+        <div class="upload-footer"><button class="secondary upload-submit" data-owner-upload type="button" disabled>Загрузить видео</button><span class="upload-format-note">MP4 · MOV · WebM · MKV</span></div>
+        <div class="upload-progress" data-upload-progress hidden><span></span></div>
+        <p class="hint">После загрузки новая версия автоматически появится у клиента по прежней ссылке.</p>
+      </div>
       ${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}
     </article>`;
   }).join('');
@@ -364,27 +375,64 @@ async function refreshOwnerCard(card, offset=0, append=false) {
   const total=Number(data.comments_count)||0, loaded=Math.min(offset+comments.length,total);
   box.innerHTML=versionHtml+`<div class="owner-comments-summary">Показано ${loaded} из ${total} правок</div><div class="owner-comments-list">${listHtml||'<p class="muted-copy">Пока нет правок от клиента.</p>'}</div>${loaded<total?`<button type="button" class="secondary owner-load-more" data-owner-load-more data-offset="${loaded}">Показать ещё 10 правок</button>`:''}`;
 }
+function getSupportedVideoMime(file){
+  const extension=(file.name.split('.').pop()||'').toLowerCase();
+  const known={
+    mp4:'video/mp4',
+    mov:'video/quicktime',
+    webm:'video/webm',
+    mkv:'video/x-matroska'
+  };
+  const mime=known[extension]||file.type;
+  return ['video/mp4','video/quicktime','video/webm','video/x-matroska'].includes(mime)?mime:null;
+}
+function syncUploadFileUI(input){
+  const panel=input.closest('.owner-upload');
+  if(!panel)return;
+  const file=input.files?.[0]||null;
+  const name=panel.querySelector('[data-upload-file-name]');
+  const button=panel.querySelector('[data-owner-upload]');
+  if(name){
+    name.textContent=file?file.name:'Файл не выбран';
+    name.classList.toggle('has-file',!!file);
+    name.title=file?.name||'';
+  }
+  if(button&&!panel.classList.contains('is-uploading'))button.disabled=!file;
+}
 async function uploadOwnerVersion(button) {
-  const card=button.closest('.project-card'), file=card.querySelector('[data-owner-file]').files?.[0];
-  if(!file) throw new Error('Выберите видеофайл.');
-  if(file.size>50*1024*1024) throw new Error('Файл превышает лимит 50 МиБ.');
-  if(!['video/mp4','video/quicktime','video/webm','video/x-matroska'].includes(file.type)) throw new Error('Поддерживаются MP4, MOV, WebM и MKV.');
-  button.disabled=true; const label=button.textContent;
-  try {
+  const card=button.closest('.project-card'),input=card?.querySelector('[data-owner-file]'),file=input?.files?.[0];
+  if(!file)throw new Error('Сначала выберите видеофайл.');
+  const contentType=getSupportedVideoMime(file);
+  if(file.size>50*1024*1024)throw new Error('Файл превышает лимит 50 МиБ.');
+  if(!contentType)throw new Error('Поддерживаются только MP4, MOV, WebM и MKV.');
+  const panel=button.closest('.owner-upload');
+  const progress=panel?.querySelector('[data-upload-progress]');
+  button.disabled=true;
+  panel?.classList.add('is-uploading');
+  if(progress)progress.hidden=false;
+  const originalLabel=button.textContent;
+  try{
     button.textContent='Подготавливаем загрузку…';
-    const signed=await api({action:'create_owner_upload_url',project_id:card.dataset.projectId,file_name:file.name,content_type:file.type,size_bytes:file.size});
+    const signed=await api({action:'create_owner_upload_url',project_id:card.dataset.projectId,file_name:file.name,content_type:contentType,size_bytes:file.size});
     button.textContent='Загружаем видео…';
-    const {error}=await db.storage.from('reelreview-videos').uploadToSignedUrl(signed.path,signed.upload_token,file,{contentType:file.type,upsert:false});
-    if(error) throw error;
-    let seconds=null; try { seconds=await duration(file); } catch {}
+    const {error}=await db.storage.from('reelreview-videos').uploadToSignedUrl(signed.path,signed.upload_token,file,{contentType,upsert:false});
+    if(error)throw error;
+    let seconds=null;
+    try{seconds=await duration(file);}catch{}
     await api({action:'register_owner_version',project_id:card.dataset.projectId,path:signed.path,duration_seconds:seconds});
-    card.querySelector('[data-owner-file]').value='';
+    input.value='';
+    syncUploadFileUI(input);
     msg('#projectMessage','Новая версия загружена. Клиент увидит её по прежней ссылке.');
     await refreshOwnerCard(card);
-    const status=card.querySelector('.status-pill'); if(status) status.textContent='На согласовании';
-  } finally {button.disabled=false;button.textContent=label;}
+    const status=card.querySelector('.status-pill');
+    if(status){status.textContent='На согласовании';status.className='status-pill status-review';}
+  }finally{
+    panel?.classList.remove('is-uploading');
+    if(progress)progress.hidden=true;
+    button.textContent=originalLabel;
+    button.disabled=!input?.files?.length;
+  }
 }
-
 const clientLinkStorageKey = projectId => 'timecodes-client-link-v1:' + projectId;
 function displayCreatedLink(card, d) {
   const url=d.share_url||`${location.origin}/?share=${encodeURIComponent(d.token)}`;
@@ -434,21 +482,7 @@ function renderComments(rows) {
     const pct=duration>0?Math.min(100,Math.max(0,Number(c.time_seconds)/duration*100)):0;
     return '<button class="timeline-marker" type="button" style="left:'+pct+'%" data-seek="'+Number(c.time_seconds)+'" aria-label="Комментарий '+time(c.time_seconds)+'" title="'+time(c.time_seconds)+'"></button>';
   }).join('');
-  let track=$('#videoTimeline');
-  if(!track){
-    const progress=$('#guestVideoStage .plyr__progress');
-    if(progress){
-      track=document.createElement('div');
-      track.id='videoTimeline';
-      track.className='tc-timeline-markers';
-      progress.appendChild(track);
-      track.addEventListener('pointerdown',event=>event.stopPropagation());
-      track.addEventListener('click',event=>{
-        const marker=event.target.closest('[data-seek]');
-        if(marker){event.preventDefault();event.stopPropagation();seekVideo(marker.dataset.seek);}
-      });
-    }
-  }
+  const track=$('#videoTimeline');
   if(track)track.innerHTML=markers;
   box.innerHTML=rows?.length?rows.map(c=>'<article class="note note-client"><div class="note-client-heading"><button class="note-time note-jump" type="button" data-seek="'+(Number(c.time_seconds)||0)+'">'+time(c.time_seconds)+'</button><span class="comment-status">'+(c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто')+'</span></div><p class="note-text">'+esc(c.body||'Без текстового описания')+'</p>'+(c.screenshot_url?'<a class="comment-screenshot" href="'+esc(c.screenshot_url)+'" target="_blank" rel="noopener"><img src="'+esc(c.screenshot_url)+'" alt="Кадр видео в момент правки" loading="lazy"></a>':'')+(Array.isArray(c.annotation_data)&&c.annotation_data.length?'<div class="annotation-preview">'+annotationSvg(c.annotation_data)+'</div>':'')+(c.audio_url?'<audio class="comment-audio" controls preload="none" src="'+esc(c.audio_url)+'"></audio>':'')+'<span class="note-author">'+esc(c.author_name||'Участник')+' · '+new Date(c.created_at).toLocaleString('ru-RU')+'</span></article>').join(''):'<p class="empty-note">Пока нет комментариев.</p>';
 }
@@ -458,6 +492,14 @@ function formatClock(value) {
 }
 function updatePlayerUI(video) {
   if(!video)return;
+  const duration=Number.isFinite(video.duration)?video.duration:0;
+  const progress=duration?video.currentTime/duration*100:0;
+  const fill=$('#timelineProgress'),elapsed=$('#playerElapsed'),total=$('#playerDuration');
+  if(fill)fill.style.width=progress+'%';
+  if(elapsed)elapsed.textContent=formatClock(video.currentTime);
+  if(total)total.textContent=formatClock(duration);
+  const frame=$('#guestVideoStage .player-frame');
+  if(frame)frame.classList.toggle('is-playing',!video.paused);
   document.querySelectorAll('.timeline-marker,.note-jump').forEach(item=>{
     item.classList.toggle('is-active',Math.abs(Number(item.dataset.seek)-video.currentTime)<0.75);
   });
@@ -468,75 +510,60 @@ function seekVideo(seconds) {
   video.currentTime=Math.max(0,Math.min(Number(seconds)||0,Number.isFinite(video.duration)?video.duration:Number(seconds)||0));
   updatePlayerUI(video);
 }
-let activePlyrPlayer=null;
-function setupPlayer(src, projectName='Видео', versionNumber=null) {
+async function waitForVideoJsComponents(){
+  if(!window.customElements)return false;
+  if(customElements.get('video-player')&&customElements.get('video-neutral-skin'))return true;
+  try{
+    return await Promise.race([
+      Promise.all([customElements.whenDefined('video-player'),customElements.whenDefined('video-neutral-skin')]).then(()=>true),
+      new Promise(resolve=>setTimeout(()=>resolve(false),6500))
+    ]);
+  }catch(error){return false;}
+}
+function setupPlayer(src, projectName='Видео', versionNumber=null, videoJsReady=true) {
   const stage=$('#guestVideoStage');
-  if(activePlyrPlayer){try{activePlyrPlayer.destroy();}catch(error){console.warn('Plyr cleanup:',error);}activePlyrPlayer=null;}
   if(stage._playerResizeObserver){stage._playerResizeObserver.disconnect();stage._playerResizeObserver=null;}
   const safeTitle=esc(projectName||'Видео');
   const versionLabel=versionNumber?'v'+esc(versionNumber):'ПРЕДПРОСМОТР';
   stage.innerHTML='<div class="player-frame player-window is-loading">'+
     '<div class="player-window-bar"><div class="player-window-dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="player-window-title"><span class="player-file-icon" aria-hidden="true">▶</span><span id="playerFileName">'+safeTitle+'</span></div><span class="player-window-version">'+versionLabel+'</span></div>'+
-    '<div class="player-stage"><div class="player-media-wrap"><video class="real-video" playsinline controls preload="metadata"></video><div class="player-loading" id="playerLoading"><span class="player-loading-spinner"></span><span>Загружаем видео</span></div></div></div></div>';
+    '<div class="player-stage">'+
+      '<video-player class="tc-video-player"><video-neutral-skin class="tc-video-skin" style="display:block;width:100%;--media-controls-before-start:visible;--media-accent-color:#b7d5f2;--media-accent-text-color:#18334f;--media-focus-ring-color:#9bc4e8;--media-font-family:Manrope,Arial,sans-serif;--media-object-fit:contain;--media-border-radius:8px"><video class="real-video" playsinline preload="metadata" crossorigin="anonymous"></video></video-neutral-skin></video-player>'+
+      '<div class="player-loading" id="playerLoading"><span class="player-loading-spinner"></span><span>Загружаем видео</span></div>'+
+    '</div>'+
+    '<div class="tc-review-timeline"><div class="tc-timeline-heading"><span class="tc-timeline-label">Метки правок</span><span class="tc-timeline-time"><span id="playerElapsed">0:00</span><span class="tc-timeline-separator">/</span><span id="playerDuration">0:00</span></span></div><div class="tc-timeline-rail" id="videoTimeline"><span class="tc-timeline-fill" id="timelineProgress"></span></div></div>'+
+  '</div>';
   const frame=stage.querySelector('.player-frame');
   const surface=stage.querySelector('.player-stage');
-  const mediaWrap=stage.querySelector('.player-media-wrap');
+  const player=stage.querySelector('.tc-video-player');
+  const skin=stage.querySelector('.tc-video-skin');
   const video=stage.querySelector('video');
   const fitVideoToStage=()=>{
     if(!video.videoWidth||!video.videoHeight)return;
     const ratio=video.videoWidth/video.videoHeight;
-    const mobile=window.matchMedia('(max-width: 700px)').matches;
-    const maxHeight=Math.min(window.innerHeight*(mobile?.58:.7),mobile?620:820);
-    const maxWidth=Math.max(180,surface.clientWidth-(mobile?18:54));
+    const mobile=window.matchMedia('(max-width:700px)').matches;
+    const maxHeight=Math.min(window.innerHeight*(mobile?.58:.72),mobile?620:820);
+    const maxWidth=Math.max(190,surface.clientWidth-(mobile?14:44));
     const width=Math.max(1,Math.min(maxWidth,maxHeight*ratio));
-    mediaWrap.style.width=Math.round(width)+'px';
-    mediaWrap.style.maxWidth='100%';
-    const plyrRoot=mediaWrap.querySelector('.plyr');
-    if(plyrRoot){
-      plyrRoot.style.width='100%';
-      plyrRoot.style.setProperty('--plyr-video-aspect-ratio',video.videoWidth+' / '+video.videoHeight);
-      const videoWrap=plyrRoot.querySelector('.plyr__video-wrapper');
-      if(videoWrap)videoWrap.style.aspectRatio=video.videoWidth+' / '+video.videoHeight;
-    }
+    skin.style.width=Math.round(width)+'px';
+    skin.style.maxWidth='100%';
+    skin.style.aspectRatio=video.videoWidth+' / '+video.videoHeight;
+    skin.style.setProperty('--media-object-fit','contain');
     frame.classList.toggle('is-portrait',ratio<.92);
     frame.classList.toggle('is-landscape',ratio>1.12);
+    frame.classList.add('is-sized');
   };
   video.crossOrigin='anonymous';
   video.playsInline=true;
-  video.src=src;
-  if(window.Plyr){
-    try{
-      activePlyrPlayer=new window.Plyr(video,{
-        controls:['play-large','play','rewind','progress','fast-forward','current-time','duration','mute','volume','settings','fullscreen'],
-        settings:['speed'],
-        speed:{selected:1,options:[0.75,1,1.25,1.5,2]},
-        seekTime:5,
-        volume:0.8,
-        hideControls:false,
-        clickToPlay:true,
-        tooltips:{controls:true,seek:true},
-        keyboard:{focused:true,global:false},
-        i18n:{
-          restart:'Сначала',rewind:'Назад на {seektime} сек',play:'Воспроизвести',pause:'Пауза',
-          fastForward:'Вперёд на {seektime} сек',seek:'Перемотка',seekLabel:'{currentTime} из {duration}',
-          played:'Воспроизведено',buffered:'Загружено',currentTime:'Текущее время',duration:'Длительность',
-          volume:'Громкость',mute:'Выключить звук',unmute:'Включить звук',
-          enterFullscreen:'На весь экран',exitFullscreen:'Выйти из полноэкранного режима',
-          frameTitle:'Плеер: {title}',settings:'Настройки',pip:'Картинка в картинке',
-          menuBack:'Назад',speed:'Скорость',normal:'Обычная',quality:'Качество',loop:'Повтор',
-          download:'Скачать',captions:'Субтитры',enableCaptions:'Включить субтитры',disableCaptions:'Выключить субтитры'
-        }
-      });
-      frame.classList.add('has-plyr');
-    }catch(error){
-      console.error('Timecodes: Plyr initialization failed, native controls enabled.',error);
-      video.controls=true;
-    }
-  }else{
+  if(!videoJsReady){
+    frame.classList.add('native-video-fallback');
     video.controls=true;
-    frame.classList.add('native-player-fallback');
-    console.warn('Timecodes: Plyr CDN unavailable, using native video controls.');
+    video.style.display='block';
+    video.style.width='100%';
+    video.style.height='100%';
+    skin.style.display='block';
   }
+  video.src=src;
   const setReady=()=>{
     frame.classList.remove('is-loading','is-buffering');
     frame.classList.add('is-ready');
@@ -562,20 +589,17 @@ function setupPlayer(src, projectName='Видео', versionNumber=null) {
   stage._playerResizeObserver.observe(surface);
   if(!stage.dataset.seekBound){
     stage.addEventListener('click',event=>{
-      const marker=event.target.closest('[data-seek]');
-      if(marker){event.preventDefault();event.stopPropagation();seekVideo(marker.dataset.seek);}
+      const marker=event.target.closest('#videoTimeline [data-seek]');
+      if(marker){event.preventDefault();event.stopPropagation();seekVideo(marker.dataset.seek);return;}
+      const rail=event.target.closest('#videoTimeline');
+      if(rail){
+        const duration=Number.isFinite(video.duration)?video.duration:0;
+        if(duration){const rect=rail.getBoundingClientRect();seekVideo(Math.max(0,Math.min(duration,(event.clientX-rect.left)/Math.max(1,rect.width)*duration)));}
+      }
     });
     stage.dataset.seekBound='true';
   }
-  const comments=$('#guestComments');
-  if(comments&&!comments.dataset.seekBound){
-    comments.addEventListener('click',event=>{
-      const note=event.target.closest('[data-seek]');
-      if(note)seekVideo(note.dataset.seek);
-    });
-    comments.dataset.seekBound='true';
-  }
-  requestAnimationFrame(()=>{fitVideoToStage();renderComments(review?.comments||[]);});
+  requestAnimationFrame(()=>{fitVideoToStage();renderComments(review?.comments||[]);updatePlayerUI(video);});
   return video;
 }
 async function loadGuest() {
@@ -592,7 +616,9 @@ async function loadGuest() {
     msg('#guestMessage','');
     const latest=versions?.[0];
     if(latest?.video_url) {
-      const v=setupPlayer(latest.video_url,project.name,latest.version_number);
+      const videoJsReady=await waitForVideoJsComponents();
+      const v=setupPlayer(latest.video_url,project.name,latest.version_number,videoJsReady);
+      if(!videoJsReady)console.warn('Timecodes: Video.js CDN unavailable; native video controls are active.');
       $('#guestVersionLabel').textContent='Версия '+latest.version_number; $('#guestVersionDate').textContent=new Date(latest.created_at).toLocaleString('ru-RU');
       v.addEventListener('timeupdate',()=>$('#commentTime').value=v.currentTime.toFixed(1));
     } else {
@@ -784,6 +810,35 @@ document.addEventListener('change',async e=>{
     label.classList.remove('is-saving');
   }
 });
+function assignDroppedFile(input,file){
+  if(!input||!file)return;
+  const transfer=new DataTransfer();
+  transfer.items.add(file);
+  input.files=transfer.files;
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+}
+document.addEventListener('change',event=>{
+  const input=event.target.closest('[data-owner-file]');
+  if(input)syncUploadFileUI(input);
+});
+document.addEventListener('dragover',event=>{
+  const zone=event.target.closest('.upload-dropzone');
+  if(!zone)return;
+  event.preventDefault();
+  zone.classList.add('is-dragover');
+});
+document.addEventListener('dragleave',event=>{
+  const zone=event.target.closest('.upload-dropzone');
+  if(zone&&!zone.contains(event.relatedTarget))zone.classList.remove('is-dragover');
+});
+document.addEventListener('drop',event=>{
+  const zone=event.target.closest('.upload-dropzone');
+  if(!zone)return;
+  event.preventDefault();
+  zone.classList.remove('is-dragover');
+  const file=event.dataTransfer?.files?.[0];
+  if(file)assignDroppedFile(zone.querySelector('[data-owner-file]'),file);
+});
 $('#projectList').addEventListener('click',async e=>{
   const feedbackToggle=e.target.closest('[data-owner-feedback-toggle]');
   if(feedbackToggle){
@@ -804,7 +859,7 @@ $('#projectList').addEventListener('click',async e=>{
   const restore=e.target.closest('[data-restore-project]');
   if(archive||restore){const card=(archive||restore).closest('.project-card');const button=archive||restore;button.disabled=true;try{const {error}=await db.from('projects').update({archived_at:archive?new Date().toISOString():null}).eq('id',card.dataset.projectId);if(error)throw error;msg('#projectMessage',archive?'Проект перемещён в архив.':'Проект восстановлен.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);button.disabled=false;}return;}
   const toggle=e.target.closest('[data-owner-toggle]');
-  if(toggle){const panel=toggle.closest('.project-card').querySelector('.owner-upload');panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'Загрузить версию':'Скрыть загрузку';return;}
+  if(toggle){const panel=toggle.closest('.project-card').querySelector('.owner-upload');panel.hidden=!panel.hidden;toggle.querySelector('span:last-child').textContent=panel.hidden?'Загрузить версию':'Скрыть загрузку';if(!panel.hidden)panel.querySelector('[data-owner-file]')?.focus();return;}
   const r=e.target.closest('[data-revoke-link]');
   if(r){r.disabled=true;try{await api({action:'revoke_link',link_id:r.dataset.revokeLink});msg('#projectMessage','Ссылка отозвана.');await loadProjects();}catch(x){msg('#projectMessage',x.message,true);r.disabled=false;}return;}
   const uploadButton=e.target.closest('[data-owner-upload]');
