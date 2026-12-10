@@ -1244,7 +1244,7 @@ body.client-review-mode .guest-heading{padding:18px 0 14px;border-bottom:1px das
 
 
 /* Project cards: one spacing system, consistent hierarchy, and source-video artwork. */
-.project-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));align-items:start;gap:24px;width:100%;margin-top:16px}
+.project-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));align-items:start;gap:24px;width:100%;margin-top:16px}
 .project-card{display:flex;flex-direction:column;gap:0;min-width:0;overflow:hidden;padding:12px;border:1px solid #e6ddcf;border-radius:16px;background:#fffdf8;box-shadow:0 3px 12px rgba(76,54,35,.045);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 .project-card:hover{transform:translateY(-2px);border-color:#d8c5b0;box-shadow:0 9px 22px rgba(76,54,35,.08)}
 .project-card[hidden]{display:none!important}
@@ -1306,3 +1306,5 @@ body.client-review-mode .guest-heading{padding:18px 0 14px;border-bottom:1px das
  .project-feedback-notice{align-items:center;flex-direction:row}
  .project-feedback-notice button{width:auto}
 }
+
+@media(prefers-reduced-motion:reduce){.project-card{transition:none!important}.project-card:hover{transform:none}.project-thumb-play{transition:none!important}}
