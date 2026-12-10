@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@videojs/cdn@10.8.0/global.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261210-app-audit-v1" />
+  <link rel="stylesheet" href="./styles.css?v=20261210-audit-finish" />
 </head>
 <body>
   <main class="app-shell">
@@ -55,17 +55,20 @@
       <section class="dashboard-view" id="dashboardView" hidden>
         <section class="welcome-banner" aria-label="Рабочее пространство Timecodes">
           <div class="welcome-copy">
-            <span class="eyebrow">TIMECODES / CREATIVE WORKSPACE</span>
-            <h1>Привет, <span id="welcomeName">...</span>!</h1>
-            <p>Рабочее пространство для согласования видео. Версии, таймкоды и правки собраны в одном месте.</p>
+            <span class="eyebrow">HELLO, <span id="welcomeName">...</span> / TIMECODES STUDIO</span>
+            <h1>Каждый кадр<br><em>на своём месте.</em></h1>
+            <p>Согласование видео без бесконечных переписок. Версии, таймкоды и правки собраны в одном рабочем пространстве.</p>
             <div class="welcome-actions">
               <button class="banner-action" type="button" id="newProjectShortcut"><span aria-hidden="true">＋</span> Новый проект</button>
-              <span class="hero-index">01 <i></i> YOUR STUDIO</span>
+              <span class="hero-index">01 <i></i> FRAME BY FRAME</span>
             </div>
           </div>
-          <div class="welcome-art" role="img" aria-label="Пейзаж с зелёными холмами под голубым небом">
-            <span class="art-label">FRAME BY FRAME</span>
-            <span class="hero-credit">Фото: <a href="https://unsplash.com/photos/green-grass-field-under-white-clouds-during-daytime-j2IfKVJJmKk" target="_blank" rel="noopener">Zhang Linxuan / Unsplash</a></span>
+          <div class="welcome-art" aria-label="Фотоколлаж о видеопроизводстве и монтаже">
+            <div class="hero-collage-photo hero-photo-main"><img src="https://images.unsplash.com/photo-1757845524683-611470b2d7ce?auto=format&amp;fit=crop&amp;fm=jpg&amp;ixlib=rb-4.1.0&amp;q=82&amp;w=1000" alt="Рабочее пространство видеографа с камерами и мониторами" loading="lazy" /></div>
+            <div class="hero-collage-photo hero-photo-film"><img src="https://images.unsplash.com/photo-1777019016673-35483a7a11da?auto=format&amp;fit=crop&amp;fm=jpg&amp;ixlib=rb-4.1.0&amp;q=82&amp;w=700" alt="Работа с фотоплёнкой и материалами монтажа" loading="lazy" /></div>
+            <div class="hero-collage-photo hero-photo-sky"><img src="https://images.unsplash.com/photo-1571162026793-82544d55c540?auto=format&amp;fit=crop&amp;fm=jpg&amp;ixlib=rb-4.1.0&amp;q=82&amp;w=650" alt="Пастельное горное небо" loading="lazy" /></div>
+            <span class="art-label">CUT / 01</span>
+            <span class="hero-credit">IMAGES: JAKUB ŻERDZICKI · MORGAN VANDER HART / UNSPLASH</span>
           </div>
         </section>
         <div class="dashboard-heading" id="projects">
@@ -167,6 +170,6 @@
   </main>
   <script src="./config.js"></script>
   <script type="module" src="https://cdn.jsdelivr.net/npm/@videojs/cdn@10.8.0/video-neutral.js"></script>
-  <script type="module" src="./app.js?v=20261210-app-audit-v2"></script>
+  <script type="module" src="./app.js?v=20261210-audit-finish"></script>
 </body>
 </html>
