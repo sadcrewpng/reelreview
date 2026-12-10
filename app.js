@@ -481,6 +481,31 @@ function closeOwnerFeedbackModal(restore=true){
 function findOwnerFeedbackCard(element){
   return element.closest('.project-card')||document.querySelector('.project-card[data-project-id="'+CSS.escape(document.querySelector('#ownerFeedbackModal .owner-review')?.closest('.project-card')?.dataset.projectId||'')+'"]')||activeOwnerFeedbackCard;
 }
+
+async function refreshOwnerCardPreview(card){
+  const projectId=card?.dataset?.projectId;
+  const preview=card?.querySelector('[data-project-preview]');
+  if(!projectId||!preview)return;
+  const {data:latest,error}=await db.from('video_versions')
+    .select('version_number,storage_path')
+    .eq('project_id',projectId)
+    .order('version_number',{ascending:false})
+    .limit(1)
+    .maybeSingle();
+  if(error)throw error;
+  ownerPreviewUrls.delete(projectId);
+  preview.dataset.videoPath=latest?.storage_path||'';
+  preview.dataset.version=latest?.version_number||'';
+  preview.dataset.previewReady='false';
+  preview.classList.toggle('no-video',!latest);
+  preview.classList.toggle('has-video',!!latest);
+  const label=preview.querySelector('.project-thumb-label');
+  if(label)label.textContent=latest?'ВЕРСИЯ '+latest.version_number:'ПРЕВЬЮ ПОЯВИТСЯ ПОСЛЕ ЗАГРУЗКИ';
+  const image=preview.querySelector('.project-thumb-image');
+  if(image)image.remove();
+  await hydrateOwnerVideoPreviews(card);
+}
+
 async function refreshOwnerCard(card, offset=0, append=false) {
   const projectId=card?.dataset?.projectId||activeOwnerFeedbackCard?.dataset?.projectId;
   if(!projectId) throw new Error('Не удалось определить проект для загрузки правок. Закройте окно и откройте правки снова.');
@@ -556,6 +581,7 @@ async function uploadOwnerVersion(button) {
     input.value='';
     syncUploadFileUI(input);
     msg('#projectMessage','Новая версия загружена. Клиент увидит её по прежней ссылке.');
+    await refreshOwnerCardPreview(card);
     await refreshOwnerCard(card);
     const status=card.querySelector('.status-pill');
     if(status){status.textContent='На согласовании';status.className='status-pill status-review';}
