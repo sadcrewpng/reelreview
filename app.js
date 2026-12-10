@@ -592,9 +592,11 @@ function setupPlayer(src, projectName='Видео', versionNumber=null, videoJsR
       const marker=event.target.closest('#videoTimeline [data-seek]');
       if(marker){event.preventDefault();event.stopPropagation();seekVideo(marker.dataset.seek);return;}
       const rail=event.target.closest('#videoTimeline');
-      if(rail){
-        const duration=Number.isFinite(video.duration)?video.duration:0;
-        if(duration){const rect=rail.getBoundingClientRect();seekVideo(Math.max(0,Math.min(duration,(event.clientX-rect.left)/Math.max(1,rect.width)*duration)));}
+      const currentVideo=$('#guestVideoStage video');
+      const duration=Number.isFinite(currentVideo?.duration)?currentVideo.duration:0;
+      if(rail&&duration){
+        const rect=rail.getBoundingClientRect();
+        seekVideo(Math.max(0,Math.min(duration,(event.clientX-rect.left)/Math.max(1,rect.width)*duration)));
       }
     });
     stage.dataset.seekBound='true';
