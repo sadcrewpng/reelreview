@@ -301,6 +301,7 @@ async function loadProjects() {
           <span class="upload-dropzone-copy"><strong>Перетащите видео сюда</strong><small>или нажмите, чтобы выбрать файл</small></span>
           <span class="upload-file-name" data-upload-file-name>Файл не выбран</span>
         </label>
+        <p class="upload-feedback" data-upload-feedback aria-live="polite" hidden></p>
         <div class="upload-footer"><button class="secondary upload-submit" data-owner-upload type="button" disabled>Загрузить видео</button><span class="upload-format-note">MP4 · MOV · WebM · MKV</span></div>
         <div class="upload-progress" data-upload-progress hidden><span></span></div>
         <p class="hint">После загрузки новая версия автоматически появится у клиента по прежней ссылке.</p>
@@ -392,12 +393,22 @@ function syncUploadFileUI(input){
   const file=input.files?.[0]||null;
   const name=panel.querySelector('[data-upload-file-name]');
   const button=panel.querySelector('[data-owner-upload]');
+  const feedback=panel.querySelector('[data-upload-feedback]');
+  let issue='';
+  if(file&&file.size>50*1024*1024)issue='Файл больше лимита 50 МиБ.';
+  else if(file&&!getSupportedVideoMime(file))issue='Формат не поддерживается. Выберите MP4, MOV, WebM или MKV.';
   if(name){
     name.textContent=file?file.name:'Файл не выбран';
-    name.classList.toggle('has-file',!!file);
+    name.classList.toggle('has-file',!!file&&!issue);
+    name.classList.toggle('has-error',!!issue);
     name.title=file?.name||'';
   }
-  if(button&&!panel.classList.contains('is-uploading'))button.disabled=!file;
+  if(feedback){
+    feedback.textContent=issue||(file?'Файл готов к загрузке. '+(file.size/1024/1024).toFixed(1)+' МиБ':'');
+    feedback.hidden=!file;
+    feedback.classList.toggle('is-error',!!issue);
+  }
+  if(button&&!panel.classList.contains('is-uploading'))button.disabled=!file||!!issue;
 }
 async function uploadOwnerVersion(button) {
   const card=button.closest('.project-card'),input=card?.querySelector('[data-owner-file]'),file=input?.files?.[0];
