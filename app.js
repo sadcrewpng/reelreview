@@ -15,6 +15,8 @@ const db = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
 const $ = (s) => document.querySelector(s);
 const views = ['#authView', '#dashboardView', '#guestView'];
 const token = new URLSearchParams(location.search).get('share');
+const ownerPreviewUrls = new Map();
+const ownerPreviewTasks = new Map();
 let authMode = 'login';
 let review;
 const show = (v) => views.forEach((s) => $(s).hidden = s !== v);
@@ -267,9 +269,14 @@ async function loadProjects() {
   const {data:projects,error}=await db.from('projects').select('id,name,client_name,status,created_at,archived_at,owner_last_viewed_at').order('created_at',{ascending:false});
   if(error) { box.textContent=error.message; return; }
   if(!projects?.length) { box.innerHTML='<div class="empty-state"><h2>Пока нет проектов</h2><p>Создайте первый проект, чтобы отправить ссылку на согласование.</p></div>'; return; }
-  const {data:links,error:linkError}=await db.from('share_links').select('id,project_id,role,label,expires_at,revoked_at,created_at').in('project_id',projects.map(p=>p.id)).order('created_at',{ascending:false});
+  const projectIds=projects.map(p=>p.id);
+  const {data:links,error:linkError}=await db.from('share_links').select('id,project_id,role,label,expires_at,revoked_at,created_at').in('project_id',projectIds).order('created_at',{ascending:false});
   if(linkError) { box.textContent=linkError.message; return; }
   const byProject=new Map(); for(const l of links||[]) byProject.set(l.project_id,[...(byProject.get(l.project_id)||[]),l]);
+  const {data:versionRows,error:versionError}=await db.from('video_versions').select('project_id,version_number,created_at,storage_path').in('project_id',projectIds).order('version_number',{ascending:false});
+  if(versionError){box.textContent=versionError.message;return;}
+  const latestVersionByProject=new Map();
+  for(const version of versionRows||[])if(!latestVersionByProject.has(version.project_id))latestVersionByProject.set(version.project_id,version);
   const {data:unreadRows,error:unreadError}=await db.rpc('get_owner_project_unread_counts');
   if(unreadError){box.textContent=unreadError.message;return;}
   const unreadByProject=new Map((unreadRows||[]).map(row=>[row.project_id,Number(row.unread_count)||0]));
@@ -298,12 +305,15 @@ async function loadProjects() {
     const tone=(projects.indexOf(p)%4)+1;
     const commentCount=commentsByProject.get(p.id)||0;
     const hasActiveLink=linksFor.some(link=>!link.revoked_at&&(!link.expires_at||Date.parse(link.expires_at)>Date.now()));
+    const latestVersion=latestVersionByProject.get(p.id)||null;
+    const previewUrl=ownerPreviewUrls.get(p.id)||'';
+    const versionLabel=latestVersion?'Версия '+latestVersion.version_number:'Видео ещё не загружено';
     const createdLabel=p.created_at?new Date(p.created_at).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}):'';
     return `<article class="project-card" data-project-id="${esc(p.id)}" data-status="${state}" data-search="${esc((p.name+' '+(p.client_name||'')).toLowerCase())}">
-      <div class="project-thumb" data-tone="${tone}" role="img" aria-label="Иллюстративная обложка видеопроекта">
+      <div class="project-thumb ${latestVersion?'has-video':'no-video'}" data-project-preview="${esc(p.id)}" data-video-path="${latestVersion?esc(latestVersion.storage_path):''}" data-version="${latestVersion?latestVersion.version_number:''}" aria-label="${latestVersion?'Превью загруженного видео':'Видеофайл ещё не загружен'}">
+        ${previewUrl?`<img class="project-thumb-image" src="${esc(previewUrl)}" alt="Кадр из видео ${esc(p.name)}" loading="lazy">`:''}
         <span class="project-thumb-play" aria-hidden="true">▶</span>
-        <span class="project-thumb-label">VIDEO PROJECT</span>
-        <span class="project-thumb-index">0${tone} / TIMECODES</span>
+        <span class="project-thumb-label">${latestVersion?esc(versionLabel):'ПРЕВЬЮ ПОЯВИТСЯ ПОСЛЕ ЗАГРУЗКИ'}</span>
       </div>
       <div class="project-card-content">
         <div class="project-card-topline">
@@ -315,15 +325,15 @@ async function loadProjects() {
           <span><i class="meta-dot"></i>${commentCount} ${commentCount===1?'комментарий':commentCount>=2&&commentCount<=4?'комментария':'комментариев'}</span>
           <span class="project-link-state ${hasActiveLink?'is-active':''}">${hasActiveLink?'Ссылка активна':'Нет активной ссылки'}</span>
         </div>
-        <div class="project-feedback-notice" ${state==='archived'?'hidden':''}>
+        ${state!=='archived'?`<div class="project-feedback-notice">
           <div class="feedback-notice-copy">
             <span class="feedback-unread-badge" data-unread-badge ${unreadByProject.get(p.id)?'':'hidden'}>${unreadByProject.get(p.id)||0} новых</span>
             <span class="feedback-read-label" data-read-label ${unreadByProject.get(p.id)?'hidden':''}>Нет новых правок</span>
             <span class="active-feedback-count" ${activeByProject.get(p.id)?'':'hidden'}>${activeByProject.get(p.id)||0} активных</span>
           </div>
           <button type="button" class="secondary" data-owner-feedback-toggle>Открыть правки <span aria-hidden="true">↗</span></button>
-        </div>
-        <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">↶ Вернуть из архива</button>':'<button class="primary project-share-action" data-create-link="client" type="button"><span class="action-icon">↗</span><span>Ссылка клиенту</span></button><button class="secondary project-upload-toggle" data-owner-toggle type="button"><span class="action-icon">＋</span><span>Загрузить версию</span></button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
+        </div>`:''}
+        <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">Вернуть из архива</button>':'<button class="primary project-share-action" data-create-link="client" type="button"><span class="action-icon">↗</span><span>Создать ссылку</span></button><button class="secondary project-upload-toggle" data-owner-toggle type="button"><span class="action-icon">＋</span><span>Новая версия</span></button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
       </div>
       <div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Открыть правки», чтобы загрузить комментарии.</p></div></div>
       <div class="link-result" aria-live="polite"></div>
@@ -345,7 +355,82 @@ async function loadProjects() {
   }).join('');
   if(!document.contains(box)) return;
   box.querySelectorAll('.project-card').forEach(restoreSavedClientLink);
+  hydrateOwnerVideoPreviews(box);
   filterProjects();
+}
+
+
+async function hydrateOwnerVideoPreviews(root=document){
+  const cards=[...root.querySelectorAll('.project-card')];
+  const jobs=cards.map(async card=>{
+    const preview=card.querySelector('[data-project-preview][data-video-path]');
+    const path=preview?.dataset.videoPath;
+    if(!preview||!path||preview.dataset.previewReady==='true')return;
+    const projectId=card.dataset.projectId;
+    if(ownerPreviewUrls.has(projectId)){
+      setOwnerPreview(preview,ownerPreviewUrls.get(projectId),preview.dataset.version);
+      return;
+    }
+    if(!ownerPreviewTasks.has(projectId)){
+      ownerPreviewTasks.set(projectId,(async()=>{
+        const {data,error}=await db.storage.from('reelreview-videos').createSignedUrl(path,600);
+        if(error)throw error;
+        const url=data?.signedUrl;
+        if(!url)throw new Error('Не удалось создать ссылку на видео');
+        const frame=await extractVideoPreview(url);
+        ownerPreviewUrls.set(projectId,frame);
+        return frame;
+      })().finally(()=>ownerPreviewTasks.delete(projectId)));
+    }
+    try{
+      const frame=await ownerPreviewTasks.get(projectId);
+      if(preview.isConnected)setOwnerPreview(preview,frame,preview.dataset.version);
+    }catch(error){
+      console.warn('Не удалось создать превью проекта:',projectId,error);
+      preview.classList.add('preview-error');
+    }
+  });
+  await Promise.allSettled(jobs);
+}
+function extractVideoPreview(url){
+  return new Promise((resolve,reject)=>{
+    const video=document.createElement('video');
+    video.preload='metadata';
+    video.muted=true;
+    video.playsInline=true;
+    video.crossOrigin='anonymous';
+    video.onloadedmetadata=()=>{
+      const target=Math.min(1.5,Math.max(0,(video.duration||0)*0.08));
+      try{video.currentTime=target;}catch(error){reject(error);}
+    };
+    video.onseeked=()=>{
+      try{
+        const width=video.videoWidth,height=video.videoHeight;
+        if(!width||!height)throw new Error('Видео не содержит доступного кадра');
+        const max=960,scale=Math.min(1,max/Math.max(width,height));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(width*scale));
+        canvas.height=Math.max(1,Math.round(height*scale));
+        const context=canvas.getContext('2d',{alpha:false});
+        if(!context)throw new Error('Canvas недоступен');
+        context.drawImage(video,0,0,canvas.width,canvas.height);
+        resolve(canvas.toDataURL('image/jpeg',0.78));
+      }catch(error){reject(error);}
+      finally{video.removeAttribute('src');video.load();}
+    };
+    video.onerror=()=>reject(new Error('Браузер не смог прочитать кадр видео'));
+    video.src=url;
+  });
+}
+function setOwnerPreview(preview,src,version){
+  let img=preview.querySelector('.project-thumb-image');
+  if(!img){img=document.createElement('img');img.className='project-thumb-image';img.alt='Кадр из загруженного видео';img.loading='lazy';preview.prepend(img);}
+  img.src=src;
+  preview.dataset.previewReady='true';
+  preview.classList.add('has-video');
+  preview.classList.remove('no-video','preview-error');
+  const label=preview.querySelector('.project-thumb-label');
+  if(label)label.textContent='ВЕРСИЯ '+version;
 }
 
 async function createProject(e) {
