@@ -466,11 +466,12 @@ function seekVideo(seconds) {
 }
 function setupPlayer(src, projectName='Видео', versionNumber=null) {
   const stage=$('#guestVideoStage');
+  if(stage._playerResizeObserver)stage._playerResizeObserver.disconnect();
   const safeTitle=esc(projectName||'Видео');
   const versionLabel=versionNumber?'v'+esc(versionNumber):'ПРЕДПРОСМОТР';
   stage.innerHTML='<div class="player-frame player-window is-loading">'+
     '<div class="player-window-bar"><div class="player-window-dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="player-window-title"><span class="player-file-icon" aria-hidden="true">▶</span><span id="playerFileName">'+safeTitle+'</span></div><span class="player-window-version">'+versionLabel+'</span></div>'+
-    '<div class="player-surface"><video class="real-video" playsinline preload="metadata"></video>'+
+    '<div class="player-stage"><div class="player-media-wrap"><video class="real-video" playsinline preload="metadata"></video>'+
     '<div class="player-loading" id="playerLoading"><span class="player-loading-spinner"></span><span>Загружаем видео</span></div>'+
     '<div class="player-controls" aria-label="Управление видео">'+
       '<div class="player-controls-main">'+
@@ -479,47 +480,80 @@ function setupPlayer(src, projectName='Видео', versionNumber=null) {
         '<div class="player-control-right"><span class="player-live-label">PREVIEW</span><button id="playerFullscreen" class="player-icon" type="button" aria-label="На весь экран">⛶</button></div>'+
       '</div>'+
       '<div class="player-controls-timeline"><span id="playerElapsed">0:00</span><div class="player-track" id="playerTrack" role="slider" tabindex="0" aria-label="Перемотка видео" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="player-track-bg"></div><div class="timeline-progress" id="timelineProgress"></div><div id="videoTimeline"></div></div><span id="playerDuration">0:00</span></div>'+
-    '</div></div></div>';
+    '</div></div></div></div>';
   const frame=stage.querySelector('.player-frame');
-  const surface=stage.querySelector('.player-surface');
-  const v=stage.querySelector('video');
-  v.crossOrigin='anonymous';
-  v.src=src;
-  v.addEventListener('error',()=>{
-    frame.classList.remove('is-loading','is-playing');
+  const surface=stage.querySelector('.player-stage');
+  const mediaWrap=stage.querySelector('.player-media-wrap');
+  const video=stage.querySelector('video');
+  const fitVideoToStage=()=>{
+    if(!video.videoWidth||!video.videoHeight)return;
+    const ratio=video.videoWidth/video.videoHeight;
+    const mobile=window.matchMedia('(max-width: 700px)').matches;
+    const maxHeight=Math.min(window.innerHeight*(mobile?.54:.68),mobile?560:780);
+    const maxWidth=Math.max(180,surface.clientWidth-(mobile?16:48));
+    const width=Math.max(1,Math.min(maxWidth,maxHeight*ratio));
+    const height=width/ratio;
+    mediaWrap.style.width=Math.round(width)+'px';
+    mediaWrap.style.height=Math.round(height)+'px';
+    frame.classList.toggle('is-portrait',ratio<.92);
+    frame.classList.toggle('is-landscape',ratio>1.12);
+  };
+  video.crossOrigin='anonymous';
+  video.src=src;
+  video.addEventListener('error',()=>{
+    frame.classList.remove('is-loading','is-playing','is-buffering');
     frame.classList.add('has-error');
     const loading=$('#playerLoading');
     if(loading)loading.innerHTML='<span>Не удалось загрузить видео</span>';
     msg('#guestMessage','Не удалось загрузить видео. Проверьте доступ к файлу и CORS настройки хранилища.',true);
   },{once:true});
-  v.addEventListener('loadeddata',()=>{frame.classList.remove('is-loading','is-buffering');frame.classList.add('is-ready');},{once:true});
-  v.addEventListener('waiting',()=>{if(!v.paused)frame.classList.add('is-buffering');});
-  v.addEventListener('playing',()=>frame.classList.remove('is-buffering','is-loading'));
-  $('#playerPlay').addEventListener('click',()=>v.paused?v.play().catch(()=>{}):v.pause());
-  $('#playerBack').addEventListener('click',()=>seekVideo(v.currentTime-5));
-  $('#playerForward').addEventListener('click',()=>seekVideo(v.currentTime+5));
-  $('#playerMute').addEventListener('click',()=>{v.muted=!v.muted;if(!v.muted&&v.volume===0)v.volume=0.65;updatePlayerUI(v);});
-  $('#playerVolume').addEventListener('input',event=>{v.volume=Number(event.target.value);v.muted=v.volume===0;updatePlayerUI(v);});
-  $('#playerFullscreen').addEventListener('click',()=>{if(frame.requestFullscreen)frame.requestFullscreen();else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();});
-  const track=$('#playerTrack');
-  const move=e=>{const r=track.getBoundingClientRect(),pct=Math.min(1,Math.max(0,(e.clientX-r.left)/Math.max(1,r.width)));if(Number.isFinite(v.duration))seekVideo(pct*v.duration);};
-  track.addEventListener('click',move);
-  track.addEventListener('keydown',e=>{
-    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seekVideo(v.currentTime+(e.key==='ArrowRight'?5:-5));}
-    if(e.key==='Home'){e.preventDefault();seekVideo(0);}
-    if(e.key==='End'&&Number.isFinite(v.duration)){e.preventDefault();seekVideo(v.duration);}
+  video.addEventListener('loadedmetadata',()=>{
+    fitVideoToStage();
+    updatePlayerUI(video);
+    renderComments(review?.comments||[]);
   });
-  v.addEventListener('timeupdate',()=>updatePlayerUI(v));
-  v.addEventListener('loadedmetadata',()=>{updatePlayerUI(v);renderComments(review?.comments||[]);});
-  v.addEventListener('play',()=>updatePlayerUI(v));
-  v.addEventListener('pause',()=>updatePlayerUI(v));
-  v.addEventListener('ended',()=>updatePlayerUI(v));
-  v.addEventListener('click',()=>v.paused?v.play().catch(()=>{}):v.pause());
-  surface.addEventListener('dblclick',()=>$('#playerFullscreen').click());
-  stage.addEventListener('click',e=>{const marker=e.target.closest('[data-seek]');if(marker){e.stopPropagation();seekVideo(marker.dataset.seek);}});
-  $('#guestComments').addEventListener('click',e=>{const note=e.target.closest('[data-seek]');if(note)seekVideo(note.dataset.seek);});
-  updatePlayerUI(v);
-  return v;
+  video.addEventListener('loadeddata',()=>{frame.classList.remove('is-loading','is-buffering');frame.classList.add('is-ready');},{once:true});
+  video.addEventListener('waiting',()=>{if(!video.paused)frame.classList.add('is-buffering');});
+  video.addEventListener('playing',()=>frame.classList.remove('is-buffering','is-loading'));
+  frame.addEventListener('dblclick',event=>{if(event.target.closest('.player-controls'))return;$('#playerFullscreen').click();});
+  $('#playerPlay').addEventListener('click',()=>video.paused?video.play().catch(()=>{}):video.pause());
+  $('#playerBack').addEventListener('click',()=>seekVideo(video.currentTime-5));
+  $('#playerForward').addEventListener('click',()=>seekVideo(video.currentTime+5));
+  $('#playerMute').addEventListener('click',()=>{video.muted=!video.muted;if(!video.muted&&video.volume===0)video.volume=.65;updatePlayerUI(video);});
+  $('#playerVolume').addEventListener('input',event=>{video.volume=Number(event.target.value);video.muted=video.volume===0;updatePlayerUI(video);});
+  $('#playerFullscreen').addEventListener('click',()=>{
+    if(mediaWrap.requestFullscreen)mediaWrap.requestFullscreen();
+    else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();
+  });
+  const track=$('#playerTrack');
+  const move=event=>{
+    const rect=track.getBoundingClientRect();
+    const percent=Math.min(1,Math.max(0,(event.clientX-rect.left)/Math.max(1,rect.width)));
+    if(Number.isFinite(video.duration))seekVideo(percent*video.duration);
+  };
+  track.addEventListener('click',move);
+  track.addEventListener('keydown',event=>{
+    if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();seekVideo(video.currentTime+(event.key==='ArrowRight'?5:-5));}
+    if(event.key==='Home'){event.preventDefault();seekVideo(0);}
+    if(event.key==='End'&&Number.isFinite(video.duration)){event.preventDefault();seekVideo(video.duration);}
+  });
+  video.addEventListener('timeupdate',()=>updatePlayerUI(video));
+  video.addEventListener('play',()=>updatePlayerUI(video));
+  video.addEventListener('pause',()=>updatePlayerUI(video));
+  video.addEventListener('ended',()=>updatePlayerUI(video));
+  video.addEventListener('click',()=>video.paused?video.play().catch(()=>{}):video.pause());
+  stage.addEventListener('click',event=>{
+    const marker=event.target.closest('[data-seek]');
+    if(marker){event.stopPropagation();seekVideo(marker.dataset.seek);}
+  });
+  $('#guestComments').addEventListener('click',event=>{
+    const note=event.target.closest('[data-seek]');
+    if(note)seekVideo(note.dataset.seek);
+  });
+  stage._playerResizeObserver=new ResizeObserver(fitVideoToStage);
+  stage._playerResizeObserver.observe(surface);
+  updatePlayerUI(video);
+  return video;
 }
 async function loadGuest() {
   document.body.classList.add('client-review-mode');
