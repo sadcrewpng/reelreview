@@ -434,7 +434,18 @@ function renderComments(rows) {
     const pct=duration>0?Math.min(100,Math.max(0,Number(c.time_seconds)/duration*100)):0;
     return '<button class="timeline-marker" type="button" style="left:'+pct+'%" data-seek="'+Number(c.time_seconds)+'" aria-label="Комментарий '+time(c.time_seconds)+'" title="'+time(c.time_seconds)+'"></button>';
   }).join('');
-  const track=$('#videoTimeline');
+  let track=$('#videoTimeline');
+  if(!track){
+    const progress=$('#guestVideoStage .plyr__progress');
+    if(progress){
+      track=document.createElement('div');
+      track.id='videoTimeline';
+      track.className='tc-timeline-markers';
+      progress.appendChild(track);
+      track.addEventListener('pointerdown',event=>event.stopPropagation());
+      track.addEventListener('click',event=>event.stopPropagation());
+    }
+  }
   if(track)track.innerHTML=markers;
   box.innerHTML=rows?.length?rows.map(c=>'<article class="note note-client"><div class="note-client-heading"><button class="note-time note-jump" type="button" data-seek="'+(Number(c.time_seconds)||0)+'">'+time(c.time_seconds)+'</button><span class="comment-status">'+(c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто')+'</span></div><p class="note-text">'+esc(c.body||'Без текстового описания')+'</p>'+(c.screenshot_url?'<a class="comment-screenshot" href="'+esc(c.screenshot_url)+'" target="_blank" rel="noopener"><img src="'+esc(c.screenshot_url)+'" alt="Кадр видео в момент правки" loading="lazy"></a>':'')+(Array.isArray(c.annotation_data)&&c.annotation_data.length?'<div class="annotation-preview">'+annotationSvg(c.annotation_data)+'</div>':'')+(c.audio_url?'<audio class="comment-audio" controls preload="none" src="'+esc(c.audio_url)+'"></audio>':'')+'<span class="note-author">'+esc(c.author_name||'Участник')+' · '+new Date(c.created_at).toLocaleString('ru-RU')+'</span></article>').join(''):'<p class="empty-note">Пока нет комментариев.</p>';
 }
@@ -444,19 +455,9 @@ function formatClock(value) {
 }
 function updatePlayerUI(video) {
   if(!video)return;
-  const duration=Number.isFinite(video.duration)?video.duration:0;
-  const progress=duration?video.currentTime/duration*100:0;
-  const fill=$('#timelineProgress'),elapsed=$('#playerElapsed'),total=$('#playerDuration'),play=$('#playerPlay');
-  const track=$('#playerTrack'),mute=$('#playerMute'),volume=$('#playerVolume');
-  if(fill)fill.style.width=progress+'%';
-  if(elapsed)elapsed.textContent=formatClock(video.currentTime);
-  if(total)total.textContent=formatClock(duration);
-  if(track){track.setAttribute('aria-valuemax',String(Math.round(duration)));track.setAttribute('aria-valuenow',String(Math.round(video.currentTime)));}
-  if(play){play.textContent=video.paused?'▶':'Ⅱ';play.setAttribute('aria-label',video.paused?'Воспроизвести':'Пауза');play.classList.toggle('is-playing',!video.paused);}
-  if(mute){mute.textContent=video.muted||video.volume===0?'◖×':video.volume<0.5?'◖)':'◖))';mute.setAttribute('aria-label',video.muted?'Включить звук':'Выключить звук');}
-  if(volume&&document.activeElement!==volume)volume.value=String(video.volume);
-  const frame=$('#guestVideoStage .player-frame');if(frame)frame.classList.toggle('is-playing',!video.paused);
-  document.querySelectorAll('.timeline-marker,.note-jump').forEach(item=>item.classList.toggle('is-active',Math.abs(Number(item.dataset.seek)-video.currentTime)<0.75));
+  document.querySelectorAll('.timeline-marker,.note-jump').forEach(item=>{
+    item.classList.toggle('is-active',Math.abs(Number(item.dataset.seek)-video.currentTime)<0.75);
+  });
 }
 function seekVideo(seconds) {
   const video=$('#guestVideoStage video');
@@ -464,23 +465,16 @@ function seekVideo(seconds) {
   video.currentTime=Math.max(0,Math.min(Number(seconds)||0,Number.isFinite(video.duration)?video.duration:Number(seconds)||0));
   updatePlayerUI(video);
 }
+let activePlyrPlayer=null;
 function setupPlayer(src, projectName='Видео', versionNumber=null) {
   const stage=$('#guestVideoStage');
-  if(stage._playerResizeObserver)stage._playerResizeObserver.disconnect();
+  if(activePlyrPlayer){try{activePlyrPlayer.destroy();}catch(error){console.warn('Plyr cleanup:',error);}activePlyrPlayer=null;}
+  if(stage._playerResizeObserver){stage._playerResizeObserver.disconnect();stage._playerResizeObserver=null;}
   const safeTitle=esc(projectName||'Видео');
   const versionLabel=versionNumber?'v'+esc(versionNumber):'ПРЕДПРОСМОТР';
   stage.innerHTML='<div class="player-frame player-window is-loading">'+
     '<div class="player-window-bar"><div class="player-window-dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="player-window-title"><span class="player-file-icon" aria-hidden="true">▶</span><span id="playerFileName">'+safeTitle+'</span></div><span class="player-window-version">'+versionLabel+'</span></div>'+
-    '<div class="player-stage"><div class="player-media-wrap"><video class="real-video" playsinline preload="metadata"></video>'+
-    '<div class="player-loading" id="playerLoading"><span class="player-loading-spinner"></span><span>Загружаем видео</span></div>'+
-    '<div class="player-controls" aria-label="Управление видео">'+
-      '<div class="player-controls-main">'+
-        '<div class="player-volume-group"><button id="playerMute" class="player-icon" type="button" aria-label="Выключить звук">◖))</button><input id="playerVolume" class="player-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Громкость"></div>'+
-        '<div class="player-transport-group"><button id="playerBack" class="player-skip" type="button" aria-label="Назад на 5 секунд">↶<small>5</small></button><button id="playerPlay" class="player-play" type="button" aria-label="Воспроизвести">▶</button><button id="playerForward" class="player-skip" type="button" aria-label="Вперёд на 5 секунд">↷<small>5</small></button></div>'+
-        '<div class="player-control-right"><span class="player-live-label">PREVIEW</span><button id="playerFullscreen" class="player-icon" type="button" aria-label="На весь экран">⛶</button></div>'+
-      '</div>'+
-      '<div class="player-controls-timeline"><span id="playerElapsed">0:00</span><div class="player-track" id="playerTrack" role="slider" tabindex="0" aria-label="Перемотка видео" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="player-track-bg"></div><div class="timeline-progress" id="timelineProgress"></div><div id="videoTimeline"></div></div><span id="playerDuration">0:00</span></div>'+
-    '</div></div></div></div>';
+    '<div class="player-stage"><div class="player-media-wrap"><video class="real-video" playsinline controls preload="metadata"></video><div class="player-loading" id="playerLoading"><span class="player-loading-spinner"></span><span>Загружаем видео</span></div></div></div></div>';
   const frame=stage.querySelector('.player-frame');
   const surface=stage.querySelector('.player-stage');
   const mediaWrap=stage.querySelector('.player-media-wrap');
@@ -489,17 +483,63 @@ function setupPlayer(src, projectName='Видео', versionNumber=null) {
     if(!video.videoWidth||!video.videoHeight)return;
     const ratio=video.videoWidth/video.videoHeight;
     const mobile=window.matchMedia('(max-width: 700px)').matches;
-    const maxHeight=Math.min(window.innerHeight*(mobile?.54:.68),mobile?560:780);
-    const maxWidth=Math.max(180,surface.clientWidth-(mobile?16:48));
+    const maxHeight=Math.min(window.innerHeight*(mobile?.58:.7),mobile?620:820);
+    const maxWidth=Math.max(180,surface.clientWidth-(mobile?18:54));
     const width=Math.max(1,Math.min(maxWidth,maxHeight*ratio));
-    const height=width/ratio;
     mediaWrap.style.width=Math.round(width)+'px';
-    mediaWrap.style.height=Math.round(height)+'px';
+    mediaWrap.style.maxWidth='100%';
+    const plyrRoot=mediaWrap.querySelector('.plyr');
+    if(plyrRoot){
+      plyrRoot.style.width='100%';
+      plyrRoot.style.setProperty('--plyr-video-aspect-ratio',video.videoWidth+' / '+video.videoHeight);
+      const videoWrap=plyrRoot.querySelector('.plyr__video-wrapper');
+      if(videoWrap)videoWrap.style.aspectRatio=video.videoWidth+' / '+video.videoHeight;
+    }
     frame.classList.toggle('is-portrait',ratio<.92);
     frame.classList.toggle('is-landscape',ratio>1.12);
   };
   video.crossOrigin='anonymous';
+  video.playsInline=true;
   video.src=src;
+  if(window.Plyr){
+    try{
+      activePlyrPlayer=new window.Plyr(video,{
+        controls:['play-large','play','rewind','progress','fast-forward','current-time','duration','mute','volume','settings','fullscreen'],
+        settings:['speed'],
+        speed:{selected:1,options:[0.75,1,1.25,1.5,2]},
+        seekTime:5,
+        volume:0.8,
+        hideControls:false,
+        clickToPlay:true,
+        tooltips:{controls:true,seek:true},
+        keyboard:{focused:true,global:false},
+        i18n:{
+          restart:'Сначала',rewind:'Назад на {seektime} сек',play:'Воспроизвести',pause:'Пауза',
+          fastForward:'Вперёд на {seektime} сек',seek:'Перемотка',seekLabel:'{currentTime} из {duration}',
+          played:'Воспроизведено',buffered:'Загружено',currentTime:'Текущее время',duration:'Длительность',
+          volume:'Громкость',mute:'Выключить звук',unmute:'Включить звук',
+          enterFullscreen:'На весь экран',exitFullscreen:'Выйти из полноэкранного режима',
+          frameTitle:'Плеер: {title}',settings:'Настройки',pip:'Картинка в картинке',
+          menuBack:'Назад',speed:'Скорость',normal:'Обычная',quality:'Качество',loop:'Повтор',
+          download:'Скачать',captions:'Субтитры',enableCaptions:'Включить субтитры',disableCaptions:'Выключить субтитры'
+        }
+      });
+      frame.classList.add('has-plyr');
+    }catch(error){
+      console.error('Timecodes: Plyr initialization failed, native controls enabled.',error);
+      video.controls=true;
+    }
+  }else{
+    video.controls=true;
+    frame.classList.add('native-player-fallback');
+    console.warn('Timecodes: Plyr CDN unavailable, using native video controls.');
+  }
+  const setReady=()=>{
+    frame.classList.remove('is-loading','is-buffering');
+    frame.classList.add('is-ready');
+    fitVideoToStage();
+    renderComments(review?.comments||[]);
+  };
   video.addEventListener('error',()=>{
     frame.classList.remove('is-loading','is-playing','is-buffering');
     frame.classList.add('has-error');
@@ -507,52 +547,32 @@ function setupPlayer(src, projectName='Видео', versionNumber=null) {
     if(loading)loading.innerHTML='<span>Не удалось загрузить видео</span>';
     msg('#guestMessage','Не удалось загрузить видео. Проверьте доступ к файлу и CORS настройки хранилища.',true);
   },{once:true});
-  video.addEventListener('loadedmetadata',()=>{
-    fitVideoToStage();
-    updatePlayerUI(video);
-    renderComments(review?.comments||[]);
-  });
-  video.addEventListener('loadeddata',()=>{frame.classList.remove('is-loading','is-buffering');frame.classList.add('is-ready');},{once:true});
+  video.addEventListener('loadedmetadata',setReady);
+  video.addEventListener('loadeddata',setReady,{once:true});
   video.addEventListener('waiting',()=>{if(!video.paused)frame.classList.add('is-buffering');});
   video.addEventListener('playing',()=>frame.classList.remove('is-buffering','is-loading'));
-  frame.addEventListener('dblclick',event=>{if(event.target.closest('.player-controls'))return;$('#playerFullscreen').click();});
-  $('#playerPlay').addEventListener('click',()=>video.paused?video.play().catch(()=>{}):video.pause());
-  $('#playerBack').addEventListener('click',()=>seekVideo(video.currentTime-5));
-  $('#playerForward').addEventListener('click',()=>seekVideo(video.currentTime+5));
-  $('#playerMute').addEventListener('click',()=>{video.muted=!video.muted;if(!video.muted&&video.volume===0)video.volume=.65;updatePlayerUI(video);});
-  $('#playerVolume').addEventListener('input',event=>{video.volume=Number(event.target.value);video.muted=video.volume===0;updatePlayerUI(video);});
-  $('#playerFullscreen').addEventListener('click',()=>{
-    if(frame.requestFullscreen)frame.requestFullscreen();
-    else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();
-  });
-  const track=$('#playerTrack');
-  const move=event=>{
-    const rect=track.getBoundingClientRect();
-    const percent=Math.min(1,Math.max(0,(event.clientX-rect.left)/Math.max(1,rect.width)));
-    if(Number.isFinite(video.duration))seekVideo(percent*video.duration);
-  };
-  track.addEventListener('click',move);
-  track.addEventListener('keydown',event=>{
-    if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();seekVideo(video.currentTime+(event.key==='ArrowRight'?5:-5));}
-    if(event.key==='Home'){event.preventDefault();seekVideo(0);}
-    if(event.key==='End'&&Number.isFinite(video.duration)){event.preventDefault();seekVideo(video.duration);}
-  });
   video.addEventListener('timeupdate',()=>updatePlayerUI(video));
-  video.addEventListener('play',()=>updatePlayerUI(video));
-  video.addEventListener('pause',()=>updatePlayerUI(video));
-  video.addEventListener('ended',()=>updatePlayerUI(video));
-  video.addEventListener('click',()=>video.paused?video.play().catch(()=>{}):video.pause());
-  stage.addEventListener('click',event=>{
-    const marker=event.target.closest('[data-seek]');
-    if(marker){event.stopPropagation();seekVideo(marker.dataset.seek);}
-  });
-  $('#guestComments').addEventListener('click',event=>{
-    const note=event.target.closest('[data-seek]');
-    if(note)seekVideo(note.dataset.seek);
-  });
+  video.addEventListener('play',()=>{frame.classList.add('is-playing');updatePlayerUI(video);});
+  video.addEventListener('pause',()=>{frame.classList.remove('is-playing');updatePlayerUI(video);});
+  video.addEventListener('ended',()=>{frame.classList.remove('is-playing');updatePlayerUI(video);});
   stage._playerResizeObserver=new ResizeObserver(fitVideoToStage);
   stage._playerResizeObserver.observe(surface);
-  updatePlayerUI(video);
+  if(!stage.dataset.seekBound){
+    stage.addEventListener('click',event=>{
+      const marker=event.target.closest('[data-seek]');
+      if(marker){event.preventDefault();event.stopPropagation();seekVideo(marker.dataset.seek);}
+    });
+    stage.dataset.seekBound='true';
+  }
+  const comments=$('#guestComments');
+  if(comments&&!comments.dataset.seekBound){
+    comments.addEventListener('click',event=>{
+      const note=event.target.closest('[data-seek]');
+      if(note)seekVideo(note.dataset.seek);
+    });
+    comments.dataset.seekBound='true';
+  }
+  requestAnimationFrame(()=>{fitVideoToStage();renderComments(review?.comments||[]);});
   return video;
 }
 async function loadGuest() {
