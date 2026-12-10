@@ -10,7 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261210-editorial-shell" />
+  <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css" />
+  <link rel="stylesheet" href="./styles.css?v=20261210-plyr-shell" />
 </head>
 <body>
   <main class="app-shell">
@@ -53,8 +54,8 @@
 
       <section class="dashboard-view" id="dashboardView" hidden>
         <div class="welcome-banner">
-          <div class="welcome-copy"><span class="eyebrow">ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>Привет, <span id="welcomeName">...</span>! <span class="wave">✋</span></h1><p>Рабочие проекты, версии и обратная связь от клиентов в одном месте.</p></div>
-          <button class="banner-action" type="button" id="newProjectShortcut"><span>＋</span> Новый проект</button>
+          <div class="welcome-copy"><span class="eyebrow">TIMECODES / CREATIVE WORKSPACE</span><h1>Привет, <span id="welcomeName">...</span>!</h1><p>Видео, версии и клиентские правки. Всё в одном рабочем пространстве.</p></div>
+          <div class="welcome-actions"><button class="banner-action" type="button" id="newProjectShortcut"><span>＋</span> Новый проект</button><span class="hero-credit">Фото: <a href="https://unsplash.com/photos/green-grass-field-under-white-clouds-during-daytime-j2IfKVJJmKk" target="_blank" rel="noopener">Zhang Linxuan / Unsplash</a></span></div>
         </div>
         <div class="dashboard-heading" id="projects">
           <div><h2>Проекты</h2><p class="muted-copy">Следите за согласованием и управляйте версиями видео.</p></div>
@@ -154,6 +155,7 @@
     </section>
   </main>
   <script src="./config.js"></script>
-  <script type="module" src="./app.js?v=20261210-editorial-shell"></script>
+  <script src="https://cdn.plyr.io/3.8.5/plyr.js"></script>
+  <script type="module" src="./app.js?v=20261210-plyr-shell"></script>
 </body>
 </html>
