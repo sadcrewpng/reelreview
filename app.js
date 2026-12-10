@@ -205,7 +205,7 @@ function applyAccountProfile(user) {
 }
 function showDashboardSection(section) {
   const projects=section!=='settings';
-  ['.welcome-banner','.dashboard-heading','.project-toolbar','#projectMessage','#projectList'].forEach(sel=>{
+  ['.welcome-banner','.dashboard-heading','.project-toolbar','#projectMessage','#projectList','#dashboardFooter'].forEach(sel=>{
     const node=$(sel); if(node)node.hidden=!projects;
   });
   // The project creation modal is controlled only by its explicit New Project button.
