@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261210-plyr-shell" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@videojs/cdn@10.8.0/global.css" />
+  <link rel="stylesheet" href="./styles.css?v=20261210-app-audit-v1" />
 </head>
 <body>
   <main class="app-shell">
@@ -53,10 +53,21 @@
       </section>
 
       <section class="dashboard-view" id="dashboardView" hidden>
-        <div class="welcome-banner">
-          <div class="welcome-copy"><span class="eyebrow">TIMECODES / CREATIVE WORKSPACE</span><h1>Привет, <span id="welcomeName">...</span>!</h1><p>Видео, версии и клиентские правки. Всё в одном рабочем пространстве.</p></div>
-          <div class="welcome-actions"><button class="banner-action" type="button" id="newProjectShortcut"><span>＋</span> Новый проект</button><span class="hero-credit">Фото: <a href="https://unsplash.com/photos/green-grass-field-under-white-clouds-during-daytime-j2IfKVJJmKk" target="_blank" rel="noopener">Zhang Linxuan / Unsplash</a></span></div>
-        </div>
+        <section class="welcome-banner" aria-label="Рабочее пространство Timecodes">
+          <div class="welcome-copy">
+            <span class="eyebrow">TIMECODES / CREATIVE WORKSPACE</span>
+            <h1>Привет, <span id="welcomeName">...</span>!</h1>
+            <p>Рабочее пространство для согласования видео. Версии, таймкоды и правки собраны в одном месте.</p>
+            <div class="welcome-actions">
+              <button class="banner-action" type="button" id="newProjectShortcut"><span aria-hidden="true">＋</span> Новый проект</button>
+              <span class="hero-index">01 <i></i> YOUR STUDIO</span>
+            </div>
+          </div>
+          <div class="welcome-art" role="img" aria-label="Пейзаж с зелёными холмами под голубым небом">
+            <span class="art-label">FRAME BY FRAME</span>
+            <span class="hero-credit">Фото: <a href="https://unsplash.com/photos/green-grass-field-under-white-clouds-during-daytime-j2IfKVJJmKk" target="_blank" rel="noopener">Zhang Linxuan / Unsplash</a></span>
+          </div>
+        </section>
         <div class="dashboard-heading" id="projects">
           <div><h2>Проекты</h2><p class="muted-copy">Следите за согласованием и управляйте версиями видео.</p></div>
           <div class="project-count" id="projectCount">Ваши проекты</div>
@@ -155,7 +166,7 @@
     </section>
   </main>
   <script src="./config.js"></script>
-  <script src="https://cdn.plyr.io/3.8.5/plyr.js"></script>
-  <script type="module" src="./app.js?v=20261210-plyr-shell-2"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@videojs/cdn@10.8.0/video-neutral.js"></script>
+  <script type="module" src="./app.js?v=20261210-app-audit-v1"></script>
 </body>
 </html>
