@@ -545,7 +545,7 @@ function setupPlayer(src, projectName='Видео', versionNumber=null, videoJsR
       '<video-player class="tc-video-player"><video-neutral-skin class="tc-video-skin" style="display:block;width:100%;--media-controls-before-start:visible;--media-accent-color:#b7d5f2;--media-accent-text-color:#18334f;--media-focus-ring-color:#9bc4e8;--media-font-family:Manrope,Arial,sans-serif;--media-object-fit:contain;--media-border-radius:8px"><video class="real-video" playsinline preload="metadata" crossorigin="anonymous"></video></video-neutral-skin></video-player>'+
       '<div class="player-loading" id="playerLoading"><span class="player-loading-spinner"></span><span>Загружаем видео</span></div>'+
     '</div>'+
-    '<div class="tc-review-timeline"><div class="tc-timeline-heading"><span class="tc-timeline-label">Метки правок</span><span class="tc-timeline-time"><span id="playerElapsed">0:00</span><span class="tc-timeline-separator">/</span><span id="playerDuration">0:00</span></span></div><div class="tc-timeline-rail" id="videoTimeline"><span class="tc-timeline-fill" id="timelineProgress"></span></div></div>'+
+    '<div class="tc-review-timeline"><div class="tc-timeline-heading"><span class="tc-timeline-label">Метки правок</span><span class="tc-timeline-time"><span id="playerElapsed">0:00</span><span class="tc-timeline-separator">/</span><span id="playerDuration">0:00</span></span></div><div class="tc-timeline-rail" id="videoTimeline" role="group" tabindex="0" aria-label="Таймлайн видео с маркерами комментариев"><span class="tc-timeline-fill" id="timelineProgress"></span></div></div>'+
   '</div>';
   const frame=stage.querySelector('.player-frame');
   const surface=stage.querySelector('.player-stage');
@@ -611,6 +611,17 @@ function setupPlayer(src, projectName='Видео', versionNumber=null, videoJsR
       if(rail&&duration){
         const rect=rail.getBoundingClientRect();
         seekVideo(Math.max(0,Math.min(duration,(event.clientX-rect.left)/Math.max(1,rect.width)*duration)));
+      }
+    });
+    stage.addEventListener('keydown',event=>{
+      if(!event.target.closest('#videoTimeline'))return;
+      const currentVideo=$('#guestVideoStage video');
+      if(!currentVideo||!Number.isFinite(currentVideo.duration))return;
+      if(['ArrowRight','ArrowLeft','Home','End'].includes(event.key)){
+        event.preventDefault();
+        if(event.key==='Home')seekVideo(0);
+        else if(event.key==='End')seekVideo(currentVideo.duration);
+        else seekVideo(currentVideo.currentTime+(event.key==='ArrowRight'?5:-5));
       }
     });
     stage.dataset.seekBound='true';
