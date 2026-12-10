@@ -594,3 +594,10 @@ body.owner-feedback-open{overflow:hidden}
 .upload-feedback.is-error{color:#bd594d}
 .upload-file-name.has-error{color:#bd594d}
 .owner-upload.is-uploading .upload-dropzone{pointer-events:none;opacity:.6}
+
+.tc-timeline-rail{outline:none}
+.tc-timeline-rail:focus-visible{outline:2px solid #d9eaff;outline-offset:4px}
+.player-frame.is-portrait .tc-video-skin{--media-scale-unit:.78rem}
+@media(max-width:700px){.tc-video-skin{--media-scale-unit:.82rem}}
+.hero-credit a{color:inherit;text-decoration:underline;text-decoration-color:rgba(65,88,108,.38);text-underline-offset:2px}
+.hero-credit a:hover{color:#1b4d7c;text-decoration-color:currentColor}
