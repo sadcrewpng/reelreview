@@ -502,3 +502,7 @@ body.owner-feedback-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+.player-frame:fullscreen{display:flex;flex-direction:column;width:100vw;height:100vh;border:0;border-radius:0;background:#102849}
+.player-frame:fullscreen .player-window-bar{flex:0 0 42px}
+.player-frame:fullscreen .player-stage{flex:1;min-height:0}
+.player-frame:fullscreen .player-media-wrap{box-shadow:none}
