@@ -494,7 +494,10 @@ function renderComments(rows) {
     return '<button class="timeline-marker" type="button" style="left:'+pct+'%" data-seek="'+Number(c.time_seconds)+'" aria-label="Комментарий '+time(c.time_seconds)+'" title="'+time(c.time_seconds)+'"></button>';
   }).join('');
   const track=$('#videoTimeline');
-  if(track)track.innerHTML=markers;
+  if(track){
+    track.querySelectorAll('.timeline-marker').forEach(marker=>marker.remove());
+    if(markers)track.insertAdjacentHTML('beforeend',markers);
+  }
   box.innerHTML=rows?.length?rows.map(c=>'<article class="note note-client"><div class="note-client-heading"><button class="note-time note-jump" type="button" data-seek="'+(Number(c.time_seconds)||0)+'">'+time(c.time_seconds)+'</button><span class="comment-status">'+(c.status==='done'?'Готово':c.status==='in_progress'?'В работе':'Открыто')+'</span></div><p class="note-text">'+esc(c.body||'Без текстового описания')+'</p>'+(c.screenshot_url?'<a class="comment-screenshot" href="'+esc(c.screenshot_url)+'" target="_blank" rel="noopener"><img src="'+esc(c.screenshot_url)+'" alt="Кадр видео в момент правки" loading="lazy"></a>':'')+(Array.isArray(c.annotation_data)&&c.annotation_data.length?'<div class="annotation-preview">'+annotationSvg(c.annotation_data)+'</div>':'')+(c.audio_url?'<audio class="comment-audio" controls preload="none" src="'+esc(c.audio_url)+'"></audio>':'')+'<span class="note-author">'+esc(c.author_name||'Участник')+' · '+new Date(c.created_at).toLocaleString('ru-RU')+'</span></article>').join(''):'<p class="empty-note">Пока нет комментариев.</p>';
 }
 function formatClock(value) {
@@ -825,10 +828,15 @@ document.addEventListener('change',async e=>{
 });
 function assignDroppedFile(input,file){
   if(!input||!file)return;
-  const transfer=new DataTransfer();
-  transfer.items.add(file);
-  input.files=transfer.files;
-  input.dispatchEvent(new Event('change',{bubbles:true}));
+  try{
+    const transfer=new DataTransfer();
+    transfer.items.add(file);
+    input.files=transfer.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  }catch(error){
+    const feedback=input.closest('.owner-upload')?.querySelector('[data-upload-feedback]');
+    if(feedback){feedback.hidden=false;feedback.textContent='Перетаскивание не поддерживается этим браузером. Нажмите на область выбора файла.';feedback.classList.add('is-error');}
+  }
 }
 document.addEventListener('change',event=>{
   const input=event.target.closest('[data-owner-file]');
