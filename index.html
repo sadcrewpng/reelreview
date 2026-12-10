@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f4f3ef" />
+  <meta name="theme-color" content="#f6f1e8" />
   <meta name="description" content="Timecodes — согласование видео, версии и комментарии по таймкодам в одном месте." />
   <title>Timecodes — согласование видео</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%232869c7%27/%3E%3Cpath d=%27M25 17l22 15-22 15z%27 fill=%27white%27/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23b84f31%27/%3E%3Cpath d=%27M25 17l22 15-22 15z%27 fill=%27white%27/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261210-button-contrast-v2" />
+  <link rel="stylesheet" href="./styles.css?v=20261210-editorial-workspace-v1" />
 </head>
 <body>
   <main class="app-shell">
@@ -54,17 +54,13 @@
       <section class="dashboard-view" id="dashboardView" hidden>
         <section class="welcome-banner" aria-label="Рабочее пространство Timecodes">
           <div class="welcome-copy">
-            <span class="eyebrow">TIMECODES / РАБОЧЕЕ ПРОСТРАНСТВО</span>
-            <h1>Согласование видео<br><span>без лишних сообщений.</span></h1>
-            <p>Загружайте версии, собирайте замечания по таймкодам и принимайте готовую работу в одном месте.</p>
-            <div class="welcome-actions">
-              <button class="banner-action" type="button" id="newProjectShortcut"><span aria-hidden="true">＋</span> Новый проект</button>
-              <span class="hero-index">ВИДЕО · ВЕРСИИ · ПРАВКИ</span>
-            </div>
+            <span class="eyebrow">ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО</span>
+            <h1>Привет, <span id="welcomeName">...</span>! <span class="hero-wave" aria-hidden="true">👋</span></h1>
+            <p>Видеопроекты, новые версии и обратная связь от клиентов — в одном месте.</p>
           </div>
-          <div class="welcome-art">
-            <img class="welcome-art-image" src="https://images.unsplash.com/photo-1757845524683-611470b2d7ce?auto=format&amp;fit=crop&amp;fm=jpg&amp;ixlib=rb-4.1.0&amp;q=84&amp;w=1500" alt="Рабочее пространство видеографа с камерами и мониторами" loading="eager" fetchpriority="high" />
-            <span class="art-label">TIMECODES STUDIO</span>
+          <div class="welcome-banner-aside">
+            <button class="banner-action" type="button" id="newProjectShortcut"><span aria-hidden="true">＋</span> Новый проект</button>
+            <div class="welcome-banner-signature"><span class="signature-mark">TC</span><span>VIDEO PRODUCTION<br><strong>REVIEW WORKSPACE</strong></span></div>
           </div>
         </section>
         <div class="dashboard-heading" id="projects">
@@ -118,9 +114,15 @@
           </div>
           <div class="settings-card settings-logout"><div><h2>Сеанс</h2><p class="muted-copy">Завершить работу на этом устройстве.</p></div><button class="secondary" id="settingsSignOut" type="button">Выйти из аккаунта</button></div>
         </section>
+      <footer class="app-footer">
+          <span class="footer-brand">TIME<span>CODES</span> <small>© 2026</small></span>
+          <span class="footer-note">РАБОЧЕЕ ПРОСТРАНСТВО ДЛЯ ВИДЕОПРОИЗВОДСТВА</span>
+          <span class="footer-credits">Обложки: <a href="https://unsplash.com/photos/filmmakers-setup-with-cameras-lenses-and-monitors-na8R4tWL73I" target="_blank" rel="noopener">Jakub Żerdzicki</a>, <a href="https://unsplash.com/photos/city-street-with-buildings-and-decorative-spheres-4UUys0-lJZc" target="_blank" rel="noopener">Josh Hild</a>, <a href="https://unsplash.com/photos/landscape-photography-of-mountains-during-sunset-SInFI_9654M" target="_blank" rel="noopener">Jez Timms</a>, <a href="https://unsplash.com/photos/a-professional-cinema-camera-with-a-lens-and-screen-p1w0Ry0Z8OI" target="_blank" rel="noopener">Cemrecan Yurtman</a> / Unsplash</span>
+        </footer>
       </section>
 
       <section class="guest-view" id="guestView" hidden>
+        <div class="guest-brandline"><a class="guest-brand" href="/" aria-label="Timecodes"><span class="guest-brand-mark">▶</span><strong>Timecodes</strong></a><span class="guest-brand-caption">ПРОЕКТ НА СОГЛАСОВАНИИ</span></div>
         <div class="guest-heading">
           <div><span class="eyebrow" id="guestRole">ПРИВАТНЫЙ ПРОСМОТР</span><h1 id="guestProjectName">Загрузка проекта…</h1><p class="muted-copy" id="guestClientName"></p></div>
           <div class="guest-heading-right"><span class="status-pill" id="guestProjectStatus">На согласовании</span><div class="guest-action-bar" id="guestActionBar" hidden>
@@ -163,13 +165,13 @@
         </div>
       
       <footer class="app-footer">
-        <span>© 2026 TIMECODES</span>
-        <span>СОЗДАНО ДЛЯ СПОКОЙНОГО СОГЛАСОВАНИЯ ВИДЕО</span>
-        <span>Фото: <a href="https://unsplash.com/photos/filmmakers-setup-with-cameras-lenses-and-monitors-na8R4tWL73I" target="_blank" rel="noopener">Jakub Żerdzicki / Unsplash</a></span>
-      </footer>
+        <span class="footer-brand">TIME<span>CODES</span> <small>© 2026</small></span>
+        <span class="footer-note">РАБОЧЕЕ ПРОСТРАНСТВО ДЛЯ ВИДЕОПРОИЗВОДСТВА</span>
+        <span class="footer-credits">Обложки: <a href="https://unsplash.com/photos/filmmakers-setup-with-cameras-lenses-and-monitors-na8R4tWL73I" target="_blank" rel="noopener">Jakub Żerdzicki</a>, <a href="https://unsplash.com/photos/city-street-with-buildings-and-decorative-spheres-4UUys0-lJZc" target="_blank" rel="noopener">Josh Hild</a>, <a href="https://unsplash.com/photos/landscape-photography-of-mountains-during-sunset-SInFI_9654M" target="_blank" rel="noopener">Jez Timms</a>, <a href="https://unsplash.com/photos/a-professional-cinema-camera-with-a-lens-and-screen-p1w0Ry0Z8OI" target="_blank" rel="noopener">Cemrecan Yurtman</a> / Unsplash</span>
+        </footer>
     </section>
   </main>
   <script src="./config.js"></script>
-  <script type="module" src="./app.js?v=20261210-profile-null-fix"></script>
+  <script type="module" src="./app.js?v=20261210-editorial-workspace-v1"></script>
 </body>
 </html>
