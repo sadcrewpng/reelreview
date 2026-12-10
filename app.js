@@ -443,7 +443,10 @@ function renderComments(rows) {
       track.className='tc-timeline-markers';
       progress.appendChild(track);
       track.addEventListener('pointerdown',event=>event.stopPropagation());
-      track.addEventListener('click',event=>event.stopPropagation());
+      track.addEventListener('click',event=>{
+        const marker=event.target.closest('[data-seek]');
+        if(marker){event.preventDefault();event.stopPropagation();seekVideo(marker.dataset.seek);}
+      });
     }
   }
   if(track)track.innerHTML=markers;
