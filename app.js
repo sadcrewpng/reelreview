@@ -549,7 +549,6 @@ function setupPlayer(src, projectName='Видео', versionNumber=null, videoJsR
   '</div>';
   const frame=stage.querySelector('.player-frame');
   const surface=stage.querySelector('.player-stage');
-  const player=stage.querySelector('.tc-video-player');
   const skin=stage.querySelector('.tc-video-skin');
   const video=stage.querySelector('video');
   const fitVideoToStage=()=>{
