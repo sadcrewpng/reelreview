@@ -306,7 +306,8 @@ async function loadProjects() {
     const commentCount=commentsByProject.get(p.id)||0;
     const hasActiveLink=linksFor.some(link=>!link.revoked_at&&(!link.expires_at||Date.parse(link.expires_at)>Date.now()));
     const latestVersion=latestVersionByProject.get(p.id)||null;
-    const previewUrl=ownerPreviewUrls.get(p.id)||'';
+    const cachedPreview=ownerPreviewUrls.get(p.id)||null;
+    const previewUrl=cachedPreview?.src||'';
     const versionLabel=latestVersion?'Версия '+latestVersion.version_number:'Видео ещё не загружено';
     const createdLabel=p.created_at?new Date(p.created_at).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}):'';
     return `<article class="project-card" data-project-id="${esc(p.id)}" data-status="${state}" data-search="${esc((p.name+' '+(p.client_name||'')).toLowerCase())}">
@@ -414,7 +415,7 @@ function extractVideoPreview(url){
         const context=canvas.getContext('2d',{alpha:false});
         if(!context)throw new Error('Canvas недоступен');
         context.drawImage(video,0,0,canvas.width,canvas.height);
-        resolve(canvas.toDataURL('image/jpeg',0.78));
+        resolve({src:canvas.toDataURL('image/jpeg',0.78),width,height});
       }catch(error){reject(error);}
       finally{video.removeAttribute('src');video.load();}
     };
@@ -422,10 +423,12 @@ function extractVideoPreview(url){
     video.src=url;
   });
 }
-function setOwnerPreview(preview,src,version){
+function setOwnerPreview(preview,frame,version){
   let img=preview.querySelector('.project-thumb-image');
   if(!img){img=document.createElement('img');img.className='project-thumb-image';img.alt='Кадр из загруженного видео';img.loading='lazy';preview.prepend(img);}
-  img.src=src;
+  img.src=frame.src;
+  const isPortrait=frame.height>frame.width;
+  preview.classList.toggle('is-portrait',isPortrait);
   preview.dataset.previewReady='true';
   preview.classList.add('has-video');
   preview.classList.remove('no-video','preview-error');
