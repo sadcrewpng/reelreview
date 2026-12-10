@@ -643,9 +643,7 @@ async function loadGuest() {
     msg('#guestMessage','');
     const latest=versions?.[0];
     if(latest?.video_url) {
-      const videoJsReady=await waitForVideoJsComponents();
-      const v=setupPlayer(latest.video_url,project.name,latest.version_number,videoJsReady);
-      if(!videoJsReady)console.warn('Timecodes: Video.js CDN unavailable; native video controls are active.');
+      const v=setupPlayer(latest.video_url,project.name,latest.version_number);
       $('#guestVersionLabel').textContent='Версия '+latest.version_number; $('#guestVersionDate').textContent=new Date(latest.created_at).toLocaleString('ru-RU');
       v.addEventListener('timeupdate',()=>$('#commentTime').value=v.currentTime.toFixed(1));
     } else {
