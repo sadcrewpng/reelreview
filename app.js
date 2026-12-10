@@ -362,7 +362,7 @@ async function loadProjects() {
 
 
 async function hydrateOwnerVideoPreviews(root=document){
-  const cards=[...root.querySelectorAll('.project-card')];
+  const cards=[...(root.matches?.('.project-card')?[root]:[]),...root.querySelectorAll('.project-card')];
   const jobs=cards.map(async card=>{
     const preview=card.querySelector('[data-project-preview][data-video-path]');
     const path=preview?.dataset.videoPath;
