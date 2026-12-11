@@ -308,17 +308,17 @@ async function loadProjects() {
     const latestVersion=latestVersionByProject.get(p.id)||null;
     const cachedPreview=ownerPreviewUrls.get(p.id)||null;
     const previewUrl=cachedPreview?.src||'';
-    const versionLabel=latestVersion?'Версия '+latestVersion.version_number:'Видео ещё не загружено';
     const unreadCount=unreadByProject.get(p.id)||0;
     return `<article class="project-card" data-project-id="${esc(p.id)}" data-status="${state}" data-search="${esc((p.name+' '+(p.client_name||'')).toLowerCase())}">
-      <div class="project-thumb ${latestVersion?'has-video':'no-video'}" data-project-preview="${esc(p.id)}" data-video-path="${latestVersion?esc(latestVersion.storage_path):''}" data-version="${latestVersion?latestVersion.version_number:''}" aria-label="${latestVersion?'Превью загруженного видео':'Видеофайл ещё не загружен'}">
+      <div class="project-thumb ${latestVersion?'has-video':'no-video'}" data-project-preview="${esc(p.id)}" data-video-path="${latestVersion?esc(latestVersion.storage_path):''}" data-version="${latestVersion?latestVersion.version_number:''}" aria-label="${latestVersion?'Кадр из загруженного видео':'Видео ещё не загружено'}">
         ${previewUrl?`<img class="project-thumb-image" src="${esc(previewUrl)}" alt="Кадр из видео ${esc(p.name)}" loading="lazy">`:''}
-        <span class="project-thumb-status status-pill ${stateClass}">${stateLabel}</span>
-        <span class="project-thumb-label">${latestVersion?esc(versionLabel):'Видео ещё не загружено'}</span>
       </div>
       <div class="project-card-content">
         <div class="project-card-heading">
-          <h2>${esc(p.name)}</h2>
+          <div class="project-title-line">
+            <h2>${esc(p.name)}</h2>
+            <span class="status-pill ${stateClass}">${stateLabel}</span>
+          </div>
           <p>${esc(p.client_name||'Клиент не указан')}</p>
         </div>
         <div class="project-card-meta">
@@ -374,7 +374,13 @@ async function hydrateOwnerVideoPreviews(root=document){
         if(error)throw error;
         const url=data?.signedUrl;
         if(!url)throw new Error('Не удалось создать ссылку на видео');
-        const frame=await extractVideoPreview(url);
+        let frame;
+        try{
+          frame=await extractVideoPreview(url);
+        }catch(previewError){
+          console.warn('Не удалось извлечь кадр через canvas, используем видеопревью:',previewError);
+          frame={fallbackUrl:url};
+        }
         ownerPreviewUrls.set(projectId,frame);
         return frame;
       })().finally(()=>ownerPreviewTasks.delete(projectId)));
@@ -419,17 +425,37 @@ function extractVideoPreview(url){
     video.src=url;
   });
 }
-function setOwnerPreview(preview,frame,version){
-  let img=preview.querySelector('.project-thumb-image');
-  if(!img){img=document.createElement('img');img.className='project-thumb-image';img.alt='Кадр из загруженного видео';img.loading='lazy';preview.prepend(img);}
-  img.src=frame.src;
-  const isPortrait=frame.height>frame.width;
-  preview.classList.toggle('is-portrait',isPortrait);
+function setOwnerPreview(preview,frame){
+  preview.querySelectorAll('.project-thumb-image,.project-thumb-video').forEach(node=>node.remove());
+  if(frame?.fallbackUrl){
+    const video=document.createElement('video');
+    video.className='project-thumb-video';
+    video.muted=true;
+    video.playsInline=true;
+    video.preload='metadata';
+    video.disablePictureInPicture=true;
+    video.setAttribute('aria-label','Кадр из загруженного видео');
+    video.addEventListener('loadedmetadata',()=>{
+      try{video.currentTime=Math.min(1.5,Math.max(0,(video.duration||0)*0.08));}
+      catch{video.pause();}
+    },{once:true});
+    video.addEventListener('seeked',()=>video.pause(),{once:true});
+    video.addEventListener('error',()=>preview.classList.add('preview-error'),{once:true});
+    video.src=frame.fallbackUrl;
+    preview.prepend(video);
+  }else if(frame?.src){
+    const img=document.createElement('img');
+    img.className='project-thumb-image';
+    img.alt='Кадр из загруженного видео';
+    img.loading='lazy';
+    img.src=frame.src;
+    preview.prepend(img);
+  }else{
+    preview.classList.add('preview-error');
+  }
   preview.dataset.previewReady='true';
   preview.classList.add('has-video');
-  preview.classList.remove('no-video','preview-error');
-  const label=preview.querySelector('.project-thumb-label');
-  if(label)label.textContent='ВЕРСИЯ '+version;
+  preview.classList.remove('no-video');
 }
 
 async function createProject(e) {
@@ -495,10 +521,8 @@ async function refreshOwnerCardPreview(card){
   preview.dataset.previewReady='false';
   preview.classList.toggle('no-video',!latest);
   preview.classList.toggle('has-video',!!latest);
-  const label=preview.querySelector('.project-thumb-label');
-  if(label)label.textContent=latest?'ВЕРСИЯ '+latest.version_number:'ПРЕВЬЮ ПОЯВИТСЯ ПОСЛЕ ЗАГРУЗКИ';
-  const image=preview.querySelector('.project-thumb-image');
-  if(image)image.remove();
+  preview.classList.remove('preview-error');
+  preview.querySelectorAll('.project-thumb-image,.project-thumb-video').forEach(node=>node.remove());
   await hydrateOwnerVideoPreviews(card);
 }
 
@@ -594,7 +618,8 @@ function displayCreatedLink(card, d) {
   try{localStorage.setItem(clientLinkStorageKey(card.dataset.projectId),JSON.stringify({url,expires_at:d.expires_at}));}catch{}
   const box=card?.querySelector('.link-result');
   if(!box) return;
-  box.innerHTML=`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="tiny" data-copy-link type="button">Копировать</button><span class="link-expiry">Активна до ${new Date(d.expires_at).toLocaleString('ru-RU')}</span>`;
+  const expiresLabel=new Date(d.expires_at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  box.innerHTML=`<details class="created-link-details"><summary><span class="created-link-label">Ссылка готова</span><span class="created-link-expiry">Действует до ${expiresLabel}</span></summary><div class="created-link-actions"><a href="${esc(url)}" target="_blank" rel="noopener">Открыть ссылку ↗</a><button class="tiny" data-copy-link type="button">Копировать</button></div></details>`;
   box.querySelector('[data-copy-link]').addEventListener('click',async()=>{await navigator.clipboard.writeText(url);box.querySelector('[data-copy-link]').textContent='Скопировано';});
 }
 function restoreSavedClientLink(card){
