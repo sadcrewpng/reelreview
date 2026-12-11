@@ -1581,3 +1581,6 @@ body.client-review-mode .guest-heading{padding:18px 0 14px;border-bottom:1px das
   .project-card-content{gap:9px;padding:11px 2px 2px}
   .project-card-heading h2{font-size:15px}
 }
+
+.project-card-content > .archive-action{justify-self:end;min-height:22px;margin:0;padding:0 3px;border:0!important;background:transparent!important;color:#a2988c!important;font-size:9px;text-decoration:none;box-shadow:none!important}
+.project-card-content > .archive-action:hover{color:#a34e31!important;text-decoration:underline}
