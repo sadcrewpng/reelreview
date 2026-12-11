@@ -309,34 +309,31 @@ async function loadProjects() {
     const cachedPreview=ownerPreviewUrls.get(p.id)||null;
     const previewUrl=cachedPreview?.src||'';
     const versionLabel=latestVersion?'Версия '+latestVersion.version_number:'Видео ещё не загружено';
-    const createdLabel=p.created_at?new Date(p.created_at).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}):'';
+    const unreadCount=unreadByProject.get(p.id)||0;
     return `<article class="project-card" data-project-id="${esc(p.id)}" data-status="${state}" data-search="${esc((p.name+' '+(p.client_name||'')).toLowerCase())}">
       <div class="project-thumb ${latestVersion?'has-video':'no-video'}" data-project-preview="${esc(p.id)}" data-video-path="${latestVersion?esc(latestVersion.storage_path):''}" data-version="${latestVersion?latestVersion.version_number:''}" aria-label="${latestVersion?'Превью загруженного видео':'Видеофайл ещё не загружен'}">
         ${previewUrl?`<img class="project-thumb-image" src="${esc(previewUrl)}" alt="Кадр из видео ${esc(p.name)}" loading="lazy">`:''}
-        <span class="project-thumb-play" aria-hidden="true">▶</span>
-        <span class="project-thumb-label">${latestVersion?esc(versionLabel):'ПРЕВЬЮ ПОЯВИТСЯ ПОСЛЕ ЗАГРУЗКИ'}</span>
+        <span class="project-thumb-status status-pill ${stateClass}">${stateLabel}</span>
+        <span class="project-thumb-label">${latestVersion?esc(versionLabel):'Видео ещё не загружено'}</span>
       </div>
       <div class="project-card-content">
-        <div class="project-card-topline">
-          <span class="status-pill ${stateClass}">${stateLabel}</span>
-          <span class="project-card-date">${createdLabel}</span>
+        <div class="project-card-heading">
+          <h2>${esc(p.name)}</h2>
+          <p>${esc(p.client_name||'Клиент не указан')}</p>
         </div>
-        <div class="project-card-heading"><h2>${esc(p.name)}</h2><p>Клиент: ${esc(p.client_name||'Не указан')}</p></div>
         <div class="project-card-meta">
-          <span><i class="meta-dot"></i>${commentCount} ${commentCount===1?'комментарий':commentCount>=2&&commentCount<=4?'комментария':'комментариев'}</span>
-          <span class="project-link-state ${hasActiveLink?'is-active':''}">${hasActiveLink?'Ссылка активна':'Нет активной ссылки'}</span>
+          <span class="project-comment-count"><i class="meta-dot"></i>${commentCount} ${commentCount===1?'комментарий':commentCount>=2&&commentCount<=4?'комментария':'комментариев'}</span>
+          <span class="project-link-state ${hasActiveLink?'is-active':''}">${hasActiveLink?'Ссылка активна':'Ссылки нет'}</span>
+          ${state!=='archived'?'<button type="button" class="project-feedback-trigger" data-owner-feedback-toggle>Правки <span class="active-feedback-count" '+(activeByProject.get(p.id)?'':'hidden')+'>'+(activeByProject.get(p.id)||0)+'</span><span class="feedback-unread-badge" data-unread-badge '+(unreadCount?'':'hidden')+'>'+(unreadCount?'Новые: '+unreadCount:'')+'</span></button>':''}
         </div>
-        ${state!=='archived'?`<div class="project-feedback-notice">
-          <div class="feedback-notice-copy">
-            <span class="feedback-unread-badge" data-unread-badge ${unreadByProject.get(p.id)?'':'hidden'}>${unreadByProject.get(p.id)||0} новых</span>
-            <span class="feedback-read-label" data-read-label ${unreadByProject.get(p.id)?'hidden':''}>Нет новых правок</span>
-            <span class="active-feedback-count" ${activeByProject.get(p.id)?'':'hidden'}>${activeByProject.get(p.id)||0} активных</span>
-          </div>
-          <button type="button" class="secondary" data-owner-feedback-toggle>Открыть правки <span aria-hidden="true">↗</span></button>
-        </div>`:''}
-        <div class="project-actions">${state==='archived'?'<button class="secondary" data-restore-project type="button">Вернуть из архива</button>':'<button class="primary project-share-action" data-create-link="client" type="button"><span class="action-icon">↗</span><span>Создать ссылку</span></button><button class="secondary project-upload-toggle" data-owner-toggle type="button"><span class="action-icon">＋</span><span>Новая версия</span></button><button class="tiny archive-action" data-archive-project type="button">В архив</button>'}</div>
+        <div class="project-actions">
+          ${state==='archived'
+            ?'<button class="secondary" data-restore-project type="button">Восстановить</button>'
+            :'<button class="primary project-share-action" data-create-link="client" type="button"><span class="action-icon">↗</span><span>Ссылка клиенту</span></button><button class="secondary project-upload-toggle" data-owner-toggle type="button"><span class="action-icon">＋</span><span>Новая версия</span></button>'}
+        </div>
+        ${state==='archived'?'':'<button class="archive-action" data-archive-project type="button">Переместить в архив</button>'}
       </div>
-      <div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Открыть правки», чтобы загрузить комментарии.</p></div></div>
+      <div class="owner-review" hidden><h3>Правки клиента</h3><div class="owner-review-content"><p class="muted-copy">Нажмите «Правки», чтобы загрузить комментарии.</p></div></div>
       <div class="link-result" aria-live="polite"></div>
       <div class="owner-upload" hidden>
         <div class="upload-panel-heading"><div><span class="eyebrow">НОВЫЙ МОНТАЖ</span><h3>Новая версия видео</h3></div><span class="upload-limit-badge">до 50 МиБ</span></div>
@@ -349,9 +346,8 @@ async function loadProjects() {
         <p class="upload-feedback" data-upload-feedback aria-live="polite" hidden></p>
         <div class="upload-footer"><button class="secondary upload-submit" data-owner-upload type="button" disabled>Загрузить видео</button><span class="upload-format-note">MP4 · MOV · WebM · MKV</span></div>
         <div class="upload-progress" data-upload-progress hidden><span></span></div>
-        <p class="hint">После загрузки новая версия автоматически появится у клиента по прежней ссылке.</p>
       </div>
-      ${rows?`<div class="link-manager"><h3>Созданные ссылки</h3>${rows}</div>`:''}
+      ${rows?`<details class="link-manager"><summary>Созданные ссылки <span class="link-manager-count">${linksFor.length}</span></summary><div class="link-manager-list">${rows}</div></details>`:''}
     </article>`;
   }).join('');
   if(!document.contains(box)) return;
